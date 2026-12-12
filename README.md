@@ -63,8 +63,23 @@ Sync-NvmPackage -From 18.19.0 -To 20.11.0 -PreserveVersion
 - 同期先に同名が導入済みのパッケージと、`npm link` 由来のリンクは同期しません。
 - From と To が同じ、またはどちらかが未インストールの場合はエラーです。
 - パッケージごとに `Name`・`Version`・`Status`（`Installed` / `Skipped` / `Excluded` / `Failed` / `WhatIf`）・
-  `Message` を出力します。1件が失敗しても残りを処理し、件数の要約を表示します。
+  `Message`・`Kind`（パッケージは `Package`）を出力します。1件が失敗しても残りを処理し、件数の要約を表示します。
   失敗が1件以上あるとエラーで知らせます。
+
+### グローバル npmrc のコピー
+
+同期元に `<nvm のルート>\v<バージョン>\etc\npmrc`（グローバル npmrc）があれば、パッケージの同期の後に
+同期先の同じ位置へコピーします（`Kind` は `Npmrc`、`Name` は `npmrc`）。
+
+```powershell
+Sync-NvmPackage -From 18.19.0 -To 20.11.0 -SkipNpmrc
+nvmsync install 20.11.0 -SkipNpmrc
+```
+
+- 同期先に npmrc が既にあれば上書きせず `Skipped` にします。同期元に無ければ何も出力しません。
+- `-WhatIf` ではコピーせず `WhatIf` を返します。`-SkipNpmrc` でコピー自体を行いません。
+- npmrc には認証情報が含まれ得るため、内容は読まず・表示せずにファイル単位でコピーします。
+  コピーに失敗すると `Failed`（理由つき）になり、設定の同期の失敗としてエラーで知らせます。
 
 ### Get-NvmGlobalPackage
 

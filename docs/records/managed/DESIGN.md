@@ -34,9 +34,10 @@
   `IsLink = $true` で返し同期対象にしない。バージョンは先頭の `v` 付きでも可。未インストールのバージョンはエラー、
   node_modules が無ければ空。バージョン文字列は内部関数 `ConvertTo-NvmVersion` で `x.y.z`（先頭の `v` は可）に限り、
   パス組み立てへの逸脱を防ぐ（`Sync-NvmPackage`・`Invoke-NvmSync` の From・To も同じ検証）。
-- R-04 同期（実装済み BL-004・BL-005）: `Sync-NvmPackage -From -To [-Exclude] [-PreserveVersion] [-Root]`
+- R-04 同期（実装済み BL-004・BL-005・BL-010）: `Sync-NvmPackage -From -To [-Exclude] [-PreserveVersion] [-SkipNpmrc] [-Root]`
   （SupportsShouldProcess）は、同期元の全パッケージを走査し、パッケージごとに結果オブジェクト
-  （`Name`・`Version`・`Status`・`Message`）をパイプラインへ出力する。`Status` は次のとおり。
+  （`Name`・`Version`・`Status`・`Message`・`Kind`）をパイプラインへ出力する。`Kind` は結果の種類で、パッケージは `Package`、
+  npmrc は `Npmrc`（結果オブジェクトは内部関数 `New-NvmSyncResult` で作る）。`Status` は次のとおり。
   `Excluded`（除外対象。既定 `npm` と `corepack`、`-Exclude` で追加。比較は大文字小文字を区別しない）、
   `Skipped`（リンク、または同期先に同名が導入済み）、`Installed`、`Failed`（npm の非0終了または起動の例外。
   `Message` に理由）、`WhatIf`（`-WhatIf` で npm を呼ばない場合）。
@@ -46,11 +47,17 @@
   最後に件数の要約（Installed・Skipped・Excluded・Failed・WhatIf）を `Write-Information`
   （`-InformationAction Continue` で表示）で出し、Failed が1件以上なら `Write-Error`（非終了）で知らせる。
   From と To が同じ、またはどちらかが未インストールならエラー（先頭の `v` は除去して比較）。
+  グローバル npmrc のコピー（BL-010）: パッケージの処理の後、同期元の `<nvmRoot>\v<ver>\etc\npmrc` があれば同期先の同じ位置へ
+  コピーする（`etc` が無ければ作る）。結果は `Kind = Npmrc`・`Name = npmrc` で、`Installed`（コピー）、`Skipped`（同期先に既存の
+  npmrc があり上書きしない）、`WhatIf`、`Failed`（コピーの例外。`Message` はパスを含む例外メッセージのみ）。同期元に無ければ結果を出さない。
+  `-SkipNpmrc` で無効化する。npmrc は認証情報を含み得るため、内容を読まず・表示せずにファイル単位でコピーする。
+  件数の要約は Kind を問わず `Status` で数える。`Failed` の `Write-Error` はパッケージの失敗（`N 件のパッケージの同期に失敗しました。`）と
+  パッケージ以外の失敗（`N 件の設定の同期に失敗しました。`）を別に出す。
 - R-05 ラッパー（実装済み BL-006）: `Invoke-NvmSync`（エイリアス `nvmsync`）は
-  `nvmsync install <ver> [-From <ver>] [-Exclude] [-PreserveVersion] [-Root] [-WhatIf]`。`<ver>` は `x.y.z` 形式
+  `nvmsync install <ver> [-From <ver>] [-Exclude] [-PreserveVersion] [-SkipNpmrc] [-Root] [-WhatIf]`。`<ver>` は `x.y.z` 形式
   （先頭の `v` は可）に限る（同期先を特定するため。`lts` などはエラー）。同期元の既定は `nvm current` の出力から
   抽出したバージョンで、判定できなければ `-From` を求めてエラー。`nvm install <ver>` が非0なら例外を投げ同期しない。
-  成功時のみ `Sync-NvmPackage -From -To -Exclude -PreserveVersion -WhatIf` を呼ぶ。`-WhatIf` では
+  成功時のみ `Sync-NvmPackage -From -To -Exclude -PreserveVersion -SkipNpmrc -WhatIf` を呼ぶ。`-WhatIf` では
   `nvm install` を実行せず、同期先が導入済みなら `-WhatIf` 付きで同期の予定を表示し、未導入なら同期の確認を省略する。
   `nvm use` は実行しない（nvm-windows では管理者権限と UAC を伴うため）。
 

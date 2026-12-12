@@ -124,6 +124,19 @@ function Get-NvmGlobalPackage {
     }
 }
 
+function New-NvmSyncResult {
+    # 同期結果オブジェクト。Kind は結果の種類（Package・Npmrc など）で、件数の要約は Kind を問わず Status で数える。
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Kind,
+        [Parameter(Mandatory)][string]$Name,
+        [AllowEmptyString()][string]$Version = '',
+        [Parameter(Mandatory)][string]$Status,
+        [AllowEmptyString()][string]$Message = ''
+    )
+    [pscustomobject]@{ Name = $Name; Version = $Version; Status = $Status; Message = $Message; Kind = $Kind }
+}
+
 function Sync-NvmPackage {
     <#
     .SYNOPSIS
@@ -132,6 +145,9 @@ function Sync-NvmPackage {
         同期先の node.exe と npm-cli.js を直接起動して npm install -g を実行する（nvm use は不要）。
         既定はパッケージ名のみ（最新版）、-PreserveVersion で name@version を指定する。
         既定の除外は npm と corepack（-Exclude で追加）。リンク（IsLink）は同期しない。-WhatIf でドライラン。
+        パッケージの後に、同期元の etc\npmrc（グローバル npmrc）があれば同期先の同じ位置へコピーする（Kind は Npmrc）。
+        同期先に既存の npmrc があれば上書きしない。npmrc は認証情報を含み得るため内容は読まず・表示しない。
+        -SkipNpmrc でコピーを行わない。
     #>
     [CmdletBinding(SupportsShouldProcess)]
     param(
@@ -139,6 +155,7 @@ function Sync-NvmPackage {
         [Parameter(Mandatory)][string]$To,
         [string[]]$Exclude = @(),
         [switch]$PreserveVersion,
+        [switch]$SkipNpmrc,
         [string]$Root
     )
 
@@ -183,16 +200,46 @@ function Sync-NvmPackage {
                 $status = 'WhatIf'; $message = "npm install -g $spec"
             }
         }
-        $obj = [pscustomobject]@{ Name = $pkg.Name; Version = $pkg.Version; Status = $status; Message = $message }
+        $obj = New-NvmSyncResult -Kind 'Package' -Name $pkg.Name -Version $pkg.Version -Status $status -Message $message
         $results.Add($obj)
         $obj
     }
 
+    if (-not $SkipNpmrc) {
+        $npmrcFrom = Join-Path $Root "v$fromVer\etc\npmrc"
+        $npmrcTo = Join-Path $Root "v$toVer\etc\npmrc"
+        if (Test-Path -LiteralPath $npmrcFrom -PathType Leaf) {
+            $status = $null
+            $message = ''
+            if (Test-Path -LiteralPath $npmrcTo) {
+                $status = 'Skipped'; $message = '同期先に npmrc があるため上書きしません'
+            } elseif ($PSCmdlet.ShouldProcess("v$toVer", 'etc\npmrc をコピー')) {
+                try {
+                    $etcDir = Split-Path -Parent $npmrcTo
+                    if (-not (Test-Path -LiteralPath $etcDir -PathType Container)) {
+                        New-Item -ItemType Directory -Path $etcDir -Force -ErrorAction Stop | Out-Null
+                    }
+                    Copy-Item -LiteralPath $npmrcFrom -Destination $npmrcTo -ErrorAction Stop
+                    $status = 'Installed'; $message = 'etc\npmrc をコピーしました'
+                } catch {
+                    $status = 'Failed'; $message = $_.Exception.Message
+                }
+            } else {
+                $status = 'WhatIf'; $message = 'etc\npmrc をコピー'
+            }
+            $obj = New-NvmSyncResult -Kind 'Npmrc' -Name 'npmrc' -Status $status -Message $message
+            $results.Add($obj)
+            $obj
+        }
+    }
+
     $count = { param($st) @($results | Where-Object { $_.Status -eq $st }).Count }
     $failed = & $count 'Failed'
+    $pkgFailed = @($results | Where-Object { $_.Status -eq 'Failed' -and $_.Kind -eq 'Package' }).Count
     Write-Information ("同期結果 v{0} -> v{1}: Installed {2} / Skipped {3} / Excluded {4} / Failed {5} / WhatIf {6}" -f `
             $fromVer, $toVer, (& $count 'Installed'), (& $count 'Skipped'), (& $count 'Excluded'), $failed, (& $count 'WhatIf')) -InformationAction Continue
-    if ($failed -gt 0) { Write-Error "$failed 件のパッケージの同期に失敗しました。" }
+    if ($pkgFailed -gt 0) { Write-Error "$pkgFailed 件のパッケージの同期に失敗しました。" }
+    if ($failed -gt $pkgFailed) { Write-Error "$($failed - $pkgFailed) 件の設定の同期に失敗しました。" }
 }
 
 function Invoke-NvmSync {
@@ -211,6 +258,7 @@ function Invoke-NvmSync {
         [string]$From,
         [string[]]$Exclude = @(),
         [switch]$PreserveVersion,
+        [switch]$SkipNpmrc,
         [string]$Root
     )
 
@@ -237,7 +285,7 @@ function Invoke-NvmSync {
         return
     }
 
-    Sync-NvmPackage -From $fromVer -To $toVer -Exclude $Exclude -PreserveVersion:$PreserveVersion -Root $Root -WhatIf:$WhatIfPreference
+    Sync-NvmPackage -From $fromVer -To $toVer -Exclude $Exclude -PreserveVersion:$PreserveVersion -SkipNpmrc:$SkipNpmrc -Root $Root -WhatIf:$WhatIfPreference
 }
 
 Set-Alias -Name nvmsync -Value Invoke-NvmSync

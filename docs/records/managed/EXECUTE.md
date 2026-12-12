@@ -6,6 +6,29 @@
 <!-- COPILOT_RECORDS:BEGIN -->
 
 ```yaml
+- date: 2026-12-13 10:00
+  summary: グローバル npmrc のコピーと結果オブジェクトの Kind を追加
+  details:
+    変更内容: >-
+      Sync-NvmPackage でパッケージの後に旧版の etc\npmrc を新版の同じ位置へコピーする処理を追加（既存は上書きせず
+      Skipped、-WhatIf は WhatIf、例外は Failed、旧版に無ければ結果なし）。-SkipNpmrc を Sync-NvmPackage と
+      Invoke-NvmSync に追加。結果オブジェクトへ Kind（Package・Npmrc）を追加し、内部関数 New-NvmSyncResult で生成する。
+      Failed の Write-Error をパッケージと設定で分けた。TestDrive と Mock でテストを追加
+    変更ファイル:
+      - src/NvmPackageSync/NvmPackageSync.psm1
+      - tests/NvmPackageSync.Tests.ps1
+      - README.md
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+      - docs/records/managed/BACKLOG.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート（構文検査、Invoke-Pester -Path tests -EnableExit、markdownlint-cli2、
+      validate-records.py、scan-secrets.py）。脆弱性チェックは対象外
+    検証結果: >-
+      成功 - 構文検査エラー0、Pester 50件中50件成功、markdownlint・validate-records・scan-secrets 合格
+    関連ID:
+      - BL-010
 - date: 2026-12-12 15:30
   summary: レビュー指摘の修正（入力検証・構文検査の堅牢化・native 呼び出しのエラー処理）
   details:

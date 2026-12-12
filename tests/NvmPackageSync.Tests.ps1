@@ -405,3 +405,115 @@ Describe '入力の検証と堅牢性' {
         } finally { $env:PATH = $oldPath }
     }
 }
+
+Describe 'npmrc のコピー' {
+    # 内容はトークン形式を含まないダミー文字列にする
+    function New-NpmrcRoot($name, $withSrc, $withDst) {
+        $r = Join-Path $TestDrive $name
+        foreach ($v in @('18.0.0', '20.0.0')) { New-Item -ItemType Directory -Path (Join-Path $r "v$v\node_modules") -Force | Out-Null }
+        if ($withSrc) {
+            New-Item -ItemType Directory -Path (Join-Path $r 'v18.0.0\etc') -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $r 'v18.0.0\etc\npmrc') -Value 'dummy-setting=from-old' -Encoding ASCII
+        }
+        if ($withDst) {
+            New-Item -ItemType Directory -Path (Join-Path $r 'v20.0.0\etc') -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $r 'v20.0.0\etc\npmrc') -Value 'dummy-setting=existing' -Encoding ASCII
+        }
+        $r
+    }
+    $global:NpmrcRootCopy = New-NpmrcRoot 'npmrc-copy' $true $false
+    $global:NpmrcRootKeep = New-NpmrcRoot 'npmrc-keep' $true $true
+    $global:NpmrcRootNone = New-NpmrcRoot 'npmrc-none' $false $false
+    $global:NpmrcRootWhatIf = New-NpmrcRoot 'npmrc-whatif' $true $false
+    $global:NpmrcRootSkip = New-NpmrcRoot 'npmrc-skip' $true $false
+    $global:NpmrcRootFail = New-NpmrcRoot 'npmrc-fail' $true $false
+    $global:NpmrcRootRelay = New-NpmrcRoot 'npmrc-relay' $false $false
+    # パッケージも置いて Kind の確認に使う
+    $pk = Join-Path $global:NpmrcRootCopy 'v18.0.0\node_modules\typescript'
+    New-Item -ItemType Directory -Path $pk -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $pk 'package.json') -Value '{"name":"typescript","version":"1.0.0"}' -Encoding UTF8
+
+    Context '旧版に npmrc があり新版に無い' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-NpmExe { [pscustomobject]@{ ExitCode = 0; Output = @() } }
+            $global:NpmrcOut = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:NpmrcRootCopy 6>$null)
+        }
+        It 'etc を作って同じ位置へコピーし Installed を返す' {
+            $dst = Join-Path $global:NpmrcRootCopy 'v20.0.0\etc\npmrc'
+            (Test-Path -LiteralPath $dst) | Should Be $true
+            (Get-Content -LiteralPath $dst -Raw).Trim() | Should Be 'dummy-setting=from-old'
+            $o = $global:NpmrcOut | Where-Object Kind -eq 'Npmrc'
+            $o.Status | Should Be 'Installed'
+            $o.Name | Should Be 'npmrc'
+        }
+        It '既存のパッケージの結果の Kind は Package' {
+            ($global:NpmrcOut | Where-Object Name -eq 'typescript').Kind | Should Be 'Package'
+        }
+    }
+    Context '新版に既存の npmrc がある' {
+        InModuleScope NvmPackageSync {
+            $global:NpmrcOut = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:NpmrcRootKeep 6>$null)
+        }
+        It '上書きせず Skipped' {
+            ($global:NpmrcOut | Where-Object Kind -eq 'Npmrc').Status | Should Be 'Skipped'
+            (Get-Content -LiteralPath (Join-Path $global:NpmrcRootKeep 'v20.0.0\etc\npmrc') -Raw).Trim() | Should Be 'dummy-setting=existing'
+        }
+    }
+    Context '旧版に npmrc が無い' {
+        InModuleScope NvmPackageSync {
+            $global:NpmrcOut = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:NpmrcRootNone 6>$null)
+        }
+        It '結果を出さずコピーもしない' {
+            @($global:NpmrcOut | Where-Object Kind -eq 'Npmrc').Count | Should Be 0
+            (Test-Path -LiteralPath (Join-Path $global:NpmrcRootNone 'v20.0.0\etc')) | Should Be $false
+        }
+    }
+    Context '-WhatIf' {
+        InModuleScope NvmPackageSync {
+            $global:NpmrcOut = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:NpmrcRootWhatIf -WhatIf 6>$null)
+        }
+        It 'コピーせず Status WhatIf' {
+            ($global:NpmrcOut | Where-Object Kind -eq 'Npmrc').Status | Should Be 'WhatIf'
+            (Test-Path -LiteralPath (Join-Path $global:NpmrcRootWhatIf 'v20.0.0\etc')) | Should Be $false
+        }
+    }
+    Context '-SkipNpmrc' {
+        InModuleScope NvmPackageSync {
+            $global:NpmrcOut = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:NpmrcRootSkip -SkipNpmrc 6>$null)
+        }
+        It 'コピーせず結果も出さない' {
+            @($global:NpmrcOut | Where-Object Kind -eq 'Npmrc').Count | Should Be 0
+            (Test-Path -LiteralPath (Join-Path $global:NpmrcRootSkip 'v20.0.0\etc')) | Should Be $false
+        }
+    }
+    Context 'コピーの例外' {
+        InModuleScope NvmPackageSync {
+            Mock Copy-Item { throw 'コピー失敗' }
+            $global:NpmrcOut = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:NpmrcRootFail -ErrorAction SilentlyContinue -ErrorVariable errs 6>$null)
+            $global:NpmrcErrs = @($errs)
+        }
+        It 'Failed と理由を返し、内容は出さない' {
+            $o = $global:NpmrcOut | Where-Object Kind -eq 'Npmrc'
+            $o.Status | Should Be 'Failed'
+            $o.Message | Should Match 'コピー失敗'
+            $o.Message | Should Not Match 'dummy-setting'
+        }
+        It '設定の失敗として Write-Error する' {
+            @($global:NpmrcErrs | Where-Object { "$_" -match '1 件の設定の同期に失敗' }).Count | Should Be 1
+        }
+    }
+    Context 'Invoke-NvmSync からの中継' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-NvmExe { [pscustomobject]@{ ExitCode = 0; Output = @() } }
+            Mock Sync-NvmPackage { }
+            Invoke-NvmSync install 20.0.0 -From 18.0.0 -Root $global:NpmrcRootRelay -SkipNpmrc
+            Invoke-NvmSync install 20.0.0 -From 18.0.0 -Root $global:NpmrcRootRelay
+        }
+        It '-SkipNpmrc を引き渡す（未指定なら渡さない）' {
+            InModuleScope NvmPackageSync {
+                Assert-MockCalled Sync-NvmPackage -Times 1 -Exactly -ParameterFilter { $SkipNpmrc }
+                Assert-MockCalled Sync-NvmPackage -Times 1 -Exactly -ParameterFilter { -not $SkipNpmrc }
+            }
+        }
+    }
+}
