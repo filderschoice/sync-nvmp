@@ -6,6 +6,29 @@
 <!-- COPILOT_RECORDS:BEGIN -->
 
 ```yaml
+- date: 2026-12-12 14:30
+  summary: ラッパーコマンド nvmsync（Invoke-NvmSync）を追加
+  details:
+    変更内容: >-
+      nvmsync install <ver> [-From] を実装。同期元の既定を nvm current の出力から取得し、nvm install の成功時のみ
+      Sync-NvmPackage へ From・To・Exclude・PreserveVersion・WhatIf を引き渡す。nvm install の失敗時は同期せず
+      例外にする。nvm use は実行しない。テストは Invoke-NvmExe と Sync-NvmPackage をモック
+    変更ファイル:
+      - src/NvmPackageSync/NvmPackageSync.psd1
+      - src/NvmPackageSync/NvmPackageSync.psm1
+      - tests/NvmPackageSync.Tests.ps1
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+      - docs/records/managed/BACKLOG.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート（構文検査 scripts/check-powershell-syntax.ps1、
+      Invoke-Pester -Path tests -EnableExit、markdownlint-cli2、validate-records.py、scan-secrets.py）。
+      脆弱性チェックは対象外
+    検証結果: >-
+      成功 - 構文検査エラー0、Pester 35件中35件成功、markdownlint・validate-records・scan-secrets 合格
+    関連ID:
+      - BL-006
 - date: 2026-12-12 14:00
   summary: Sync-NvmPackage にパッケージ単位の結果オブジェクトと要約を追加
   details:

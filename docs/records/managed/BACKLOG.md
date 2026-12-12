@@ -17,8 +17,7 @@
   担当: ユーザー
   完了条件: >-
     実機で同期・ドライラン・失敗継続の3点が期待どおりであることをユーザーが確認し、結果を記録する
-  依存:
-    - BL-006
+  依存: []
   根拠: >-
     実機の nvm と npm レジストリ（外部通信）を使うため自動検証の対象外とし、ループの完了判定から除外する。
     単体テストはすべて nvm・npm をモックする前提
@@ -32,26 +31,7 @@
   状態: 未着手
   担当: AIエージェント
   完了条件: README.md が上記を網羅し、Markdown の静的解析が合格する
-  依存:
-    - BL-006
-- id: BL-006
-  区分: 機能追加
-  タスク内容: >-
-    ラッパーコマンド nvmsync（関数 Invoke-NvmSync のエイリアス）を実装する。nvmsync install <ver> [-From <ver>]
-    は、同期元（既定は nvm current の結果）を控えてから nvm install <ver> を実行し、成功時のみ
-    Sync-NvmPackage -From <同期元> -To <ver> を呼ぶ。nvm install の失敗時は同期せず非0相当のエラーを返す。
-    -WhatIf・-Exclude を Sync-NvmPackage へ引き渡す。nvm use は実行しない
-  優先度: P2
-  状態: 未着手
-  担当: AIエージェント
-  完了条件: >-
-    nvm をモックした Pester 3.4 のテスト（同期元の既定値、install 失敗時に同期しない、引数の引き渡し）が
-    Invoke-Pester -Path tests -EnableExit で全件成功する
   依存: []
-  根拠: >-
-    nvm-windows には install 後フックが無いためラッパー方式とした（ユーザー決定の PowerShell モジュール形式に沿う）。
-    nvm use は nvm-windows でシンボリックリンク作成に管理者権限を要し UAC を伴うため自動実行しない既定値を選んだ。
-    利用者が明示的に切り替えるだけなので安全側
 ```
 
 <!-- COPILOT_RECORDS:END -->

@@ -42,8 +42,13 @@
   最後に件数の要約（Installed・Skipped・Excluded・Failed・WhatIf）を `Write-Information`
   （`-InformationAction Continue` で表示）で出し、Failed が1件以上なら `Write-Error`（非終了）で知らせる。
   From と To が同じ、またはどちらかが未インストールならエラー（先頭の `v` は除去して比較）。
-- R-05 ラッパー（未実装 BL-006）: `nvmsync install <ver> [-From <ver>]`。同期元の既定は `nvm current`。
-  `nvm install` 成功時のみ同期し、`nvm use` は自動実行しない（管理者権限と UAC を伴うため）。
+- R-05 ラッパー（実装済み BL-006）: `Invoke-NvmSync`（エイリアス `nvmsync`）は
+  `nvmsync install <ver> [-From <ver>] [-Exclude] [-PreserveVersion] [-Root] [-WhatIf]`。`<ver>` は `x.y.z` 形式
+  （先頭の `v` は可）に限る（同期先を特定するため。`lts` などはエラー）。同期元の既定は `nvm current` の出力から
+  抽出したバージョンで、判定できなければ `-From` を求めてエラー。`nvm install <ver>` が非0なら例外を投げ同期しない。
+  成功時のみ `Sync-NvmPackage -From -To -Exclude -PreserveVersion -WhatIf` を呼ぶ。`-WhatIf` では
+  `nvm install` を実行せず、同期先が導入済みなら `-WhatIf` 付きで同期の予定を表示し、未導入なら同期の確認を省略する。
+  `nvm use` は実行しない（nvm-windows では管理者権限と UAC を伴うため）。
 
 ## 設計方針
 

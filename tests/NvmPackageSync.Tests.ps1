@@ -6,7 +6,7 @@ Describe 'モジュールの読み込み' {
         (Get-Command -Module NvmPackageSync).Name -contains 'Get-NvmRoot' | Should Be $true
     }
     It '内部関数は公開されない' {
-        @(Get-Command -Module NvmPackageSync | Where-Object { $_.Name -like 'Invoke-*' }).Count | Should Be 0
+        @(Get-Command -Module NvmPackageSync | Where-Object { $_.Name -like 'Invoke-Nvm*' -and $_.Name -ne 'Invoke-NvmSync' -or $_.Name -eq 'Invoke-NpmExe' }).Count | Should Be 0
     }
 }
 
@@ -233,6 +233,104 @@ Describe 'Sync-NvmPackage' {
         }
         It '対象は Status WhatIf で出力される' {
             @($global:NvmSyncWhatIf | Where-Object Status -eq 'WhatIf').Count | Should Be 4
+        }
+    }
+}
+
+Describe 'Invoke-NvmSync' {
+    $root = Join-Path $TestDrive 'nvmwrap'
+    New-Item -ItemType Directory -Path (Join-Path $root 'v20.1.0') -Force | Out-Null
+    $global:NvmWrapRoot = $root
+
+    It 'エイリアス nvmsync が公開される' {
+        (Get-Command nvmsync).ResolvedCommand.Name | Should Be 'Invoke-NvmSync'
+    }
+
+    Context '同期元の既定値' {
+        InModuleScope NvmPackageSync {
+            $script:calls = @()
+            Mock Invoke-NvmExe {
+                $script:calls += ($Arguments -join ' ')
+                if ($Arguments[0] -eq 'current') { return [pscustomobject]@{ ExitCode = 0; Output = @('v18.17.0') } }
+                [pscustomobject]@{ ExitCode = 0; Output = @() }
+            }
+            Mock Sync-NvmPackage { }
+            Invoke-NvmSync install 20.1.0 -Root $global:NvmWrapRoot
+            $global:NvmWrapCalls = $script:calls
+        }
+        It 'nvm current の結果を From にして nvm install の後に同期する' {
+            ($global:NvmWrapCalls -join '|') | Should Be 'current|install 20.1.0'
+        }
+    }
+    Context '同期の呼び出し' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-NvmExe {
+                if ($Arguments[0] -eq 'current') { return [pscustomobject]@{ ExitCode = 0; Output = @('Running version v18.17.0.') } }
+                [pscustomobject]@{ ExitCode = 0; Output = @() }
+            }
+            Mock Sync-NvmPackage { }
+            Invoke-NvmSync install v20.1.0 -Root $global:NvmWrapRoot -Exclude 'a', 'b' -PreserveVersion
+        }
+        It 'From 既定・To・Exclude・PreserveVersion を引き渡す' {
+            InModuleScope NvmPackageSync {
+                Assert-MockCalled Sync-NvmPackage -Times 1 -Exactly -ParameterFilter {
+                    $From -eq '18.17.0' -and $To -eq '20.1.0' -and ($Exclude -join ',') -eq 'a,b' -and $PreserveVersion
+                }
+            }
+        }
+    }
+    Context '-From 指定' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-NvmExe { [pscustomobject]@{ ExitCode = 0; Output = @() } }
+            Mock Sync-NvmPackage { }
+            Invoke-NvmSync install 20.1.0 -From 16.0.0 -Root $global:NvmWrapRoot
+        }
+        It 'nvm current を呼ばず指定の From を使う' {
+            InModuleScope NvmPackageSync {
+                Assert-MockCalled Invoke-NvmExe -Times 0 -Exactly -ParameterFilter { $Arguments[0] -eq 'current' }
+                Assert-MockCalled Sync-NvmPackage -Times 1 -Exactly -ParameterFilter { $From -eq '16.0.0' }
+            }
+        }
+    }
+    Context 'nvm install の失敗' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-NvmExe {
+                if ($Arguments[0] -eq 'install') { return [pscustomobject]@{ ExitCode = 1; Output = @() } }
+                [pscustomobject]@{ ExitCode = 0; Output = @('v18.17.0') }
+            }
+            Mock Sync-NvmPackage { }
+            try { Invoke-NvmSync install 20.1.0 -Root $global:NvmWrapRoot; $global:NvmWrapThrew = $false } catch { $global:NvmWrapThrew = $true }
+        }
+        It 'エラーにして同期しない' {
+            $global:NvmWrapThrew | Should Be $true
+            InModuleScope NvmPackageSync { Assert-MockCalled Sync-NvmPackage -Times 0 -Exactly }
+        }
+    }
+    Context '-WhatIf' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-NvmExe {
+                if ($Arguments[0] -eq 'install') { throw '呼ばれてはならない' }
+                [pscustomobject]@{ ExitCode = 0; Output = @('v18.17.0') }
+            }
+            Mock Sync-NvmPackage { }
+            Invoke-NvmSync install 20.1.0 -Root $global:NvmWrapRoot -WhatIf
+        }
+        It 'nvm install を実行せず、導入済みなら -WhatIf を付けて同期へ進む' {
+            InModuleScope NvmPackageSync {
+                Assert-MockCalled Invoke-NvmExe -Times 0 -Exactly -ParameterFilter { $Arguments[0] -eq 'install' }
+                Assert-MockCalled Sync-NvmPackage -Times 1 -Exactly -ParameterFilter { $WhatIfPreference }
+            }
+        }
+    }
+    Context '入力の検証' {
+        It 'x.y.z 以外のバージョンはエラー' {
+            InModuleScope NvmPackageSync { { Invoke-NvmSync install lts -From 18.0.0 -Root $global:NvmWrapRoot } | Should Throw }
+        }
+        It 'nvm current が判定できず From も無ければエラー' {
+            InModuleScope NvmPackageSync {
+                Mock Invoke-NvmExe { [pscustomobject]@{ ExitCode = 0; Output = @('No current version.') } }
+                { Invoke-NvmSync install 20.1.0 -Root $global:NvmWrapRoot } | Should Throw
+            }
         }
     }
 }

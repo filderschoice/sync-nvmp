@@ -180,4 +180,52 @@ function Sync-NvmPackage {
     if ($failed -gt 0) { Write-Error "$failed 件のパッケージの同期に失敗しました。" }
 }
 
-Export-ModuleMember -Function 'Get-NvmRoot', 'Get-NvmGlobalPackage', 'Sync-NvmPackage'
+function Invoke-NvmSync {
+    <#
+    .SYNOPSIS
+        nvmsync install <ver> [-From <ver>]。nvm install 後にグローバルパッケージを同期するラッパー。
+    .DESCRIPTION
+        同期元（既定は nvm current の結果）を控えてから nvm install <ver> を実行し、成功時のみ Sync-NvmPackage を呼ぶ。
+        nvm install が失敗したときは同期せずエラーにする。nvm use は実行しない（nvm-windows では管理者権限と UAC を伴うため）。
+        <ver> は x.y.z 形式の完全なバージョンに限る（同期先を特定するため）。-WhatIf では nvm install も実行しない。
+    #>
+    [CmdletBinding(SupportsShouldProcess)]
+    param(
+        [Parameter(Mandatory, Position = 0)][ValidateSet('install')][string]$Command,
+        [Parameter(Mandatory, Position = 1)][string]$Version,
+        [string]$From,
+        [string[]]$Exclude = @(),
+        [switch]$PreserveVersion,
+        [string]$Root
+    )
+
+    $toVer = $Version.Trim().TrimStart('v', 'V')
+    if ($toVer -notmatch '^\d+\.\d+\.\d+$') { throw "バージョンは x.y.z 形式で指定してください: $Version" }
+
+    if ([string]::IsNullOrWhiteSpace($From)) {
+        $cur = Invoke-NvmExe -Arguments @('current')
+        $fromVer = $null
+        if ($cur.ExitCode -eq 0) {
+            foreach ($line in $cur.Output) { if ("$line" -match '(\d+\.\d+\.\d+)') { $fromVer = $Matches[1]; break } }
+        }
+        if (-not $fromVer) { throw '同期元を判定できません（nvm current が有効なバージョンを返しませんでした）。-From で指定してください。' }
+    } else {
+        $fromVer = $From.Trim().TrimStart('v', 'V')
+    }
+
+    if ([string]::IsNullOrWhiteSpace($Root)) { $Root = Get-NvmRoot }
+
+    if ($PSCmdlet.ShouldProcess("v$toVer", 'nvm install')) {
+        $r = Invoke-NvmExe -Arguments @('install', $toVer)
+        if ($r.ExitCode -ne 0) { throw "nvm install $toVer が失敗しました（終了コード $($r.ExitCode)）。同期は行いません。" }
+    } elseif (-not (Test-Path -LiteralPath (Join-Path $Root "v$toVer") -PathType Container)) {
+        Write-Information "v$toVer は未インストールのため、-WhatIf では同期の確認を省略します。" -InformationAction Continue
+        return
+    }
+
+    Sync-NvmPackage -From $fromVer -To $toVer -Exclude $Exclude -PreserveVersion:$PreserveVersion -Root $Root -WhatIf:$WhatIfPreference
+}
+
+Set-Alias -Name nvmsync -Value Invoke-NvmSync
+
+Export-ModuleMember -Function 'Get-NvmRoot', 'Get-NvmGlobalPackage', 'Sync-NvmPackage', 'Invoke-NvmSync' -Alias 'nvmsync'
