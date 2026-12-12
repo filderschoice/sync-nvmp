@@ -10,3 +10,4 @@
 - NvmPackageSync モジュールの骨格（nvm ルート解決・外部コマンド集約・Pester テスト）を追加し、DESIGN.md を作成した（BL-002）。
 - Get-NvmGlobalPackage（node_modules 走査によるグローバルパッケージ一覧）を追加した（BL-003）。
 - Sync-NvmPackage（差分の npm install -g、除外・-PreserveVersion・-WhatIf 対応）を追加した（BL-004）。
+- CLAUDE.md の品質ゲート定義を PowerShell モジュール向けに確定した（追加導入なし。構文検査・Pester 3.4・脆弱性チェックは対象外）（BL-001）。

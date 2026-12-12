@@ -66,24 +66,6 @@
     npm の一部失敗をモックしたテストで、後続パッケージが処理されること・結果オブジェクトの Status・
     要約の件数が検証され、Invoke-Pester -Path tests -EnableExit で全件成功する
   依存: []
-- id: BL-001
-  区分: 品質ゲート
-  タスク内容: >-
-    CLAUDE.md の品質ゲート定義のうち replace-me の4行（フォーマット/静的解析・型検査・単体テスト・脆弱性チェック）を
-    PowerShell モジュール向けに確定して書き換える。ツールの導入（Install-Module で PSScriptAnalyzer・Pester 5 系）を
-    行うかどうかの判断を含む
-  優先度: P1
-  状態: 要確認
-  担当: ユーザー
-  完了条件: >-
-    ユーザーが方式を選び、CLAUDE.md の4行が実行可能なコマンドと合否基準（または対象外とその理由）に置き換わる
-  依存: []
-  根拠: >-
-    CLAUDE.md の変更は全エージェント共通の規約変更、Install-Module は外部からのツール導入にあたるため要確認とした。
-    選択肢の案は、A（追加導入なし）単体テストは Invoke-Pester -Path tests -EnableExit（Pester 3.4）、
-    静的解析と型検査は PowerShell のパーサーによる構文検査、脆弱性チェックは依存パッケージが無いため対象外。
-    B（導入あり）PSScriptAnalyzer の Invoke-ScriptAnalyzer と Pester 5 系を導入し、テスト記法を Should -Be へ移行する。
-    A は即時に回せるが lint 相当が弱く、B は検査が強いが導入とテストの書き換えが要る
 ```
 
 <!-- COPILOT_RECORDS:END -->

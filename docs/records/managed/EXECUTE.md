@@ -6,6 +6,27 @@
 <!-- COPILOT_RECORDS:BEGIN -->
 
 ```yaml
+- date: 2026-12-12 13:30
+  summary: PowerShell モジュール向けに品質ゲート定義を確定（追加導入なし）
+  details:
+    変更内容: >-
+      ユーザー決定（BL-001 は A で進める）に従い、CLAUDE.md の品質ゲート表の replace-me 4行を置き換えた。
+      フォーマット/静的解析と型検査は PowerShell パーサーによる構文検査（新規 scripts/check-powershell-syntax.ps1）、
+      単体テストは Invoke-Pester -Path tests -EnableExit（Pester 3.4）、脆弱性チェックは依存パッケージが無いため対象外。
+      Install-Module は行っていない。CLAUDE.md は未追跡のベースラインファイルのため本コミットで初めて追加した
+    変更ファイル:
+      - CLAUDE.md
+      - scripts/check-powershell-syntax.ps1
+      - docs/records/managed/BACKLOG.md
+      - docs/records/managed/EXECUTE.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      scripts/check-powershell-syntax.ps1 ／ Invoke-Pester -Path tests -EnableExit ／ markdownlint-cli2 ／
+      validate-records.py ／ scan-secrets.py
+    検証結果: >-
+      成功 - 構文検査エラー0（3ファイル）、Pester 21件中21件成功、markdownlint・validate-records・scan-secrets 合格
+    関連ID:
+      - BL-001
 - date: 2026-12-12 13:00
   summary: Sync-NvmPackage を追加
   details:
