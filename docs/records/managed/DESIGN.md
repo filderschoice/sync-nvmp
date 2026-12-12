@@ -1,0 +1,65 @@
+<!-- markdownlint-disable-file MD041 -->
+<!-- AIエージェント専用設計記録ファイル（ユーザ編集禁止） -->
+<!-- このファイルはAIエージェントがプロンプト指示の処理実行時のみ自動更新します。 -->
+<!-- schema: records.design.v1 -->
+
+<!-- COPILOT_RECORDS:BEGIN -->
+
+# 実装用プロンプト設計書
+
+## 目的
+
+- nvm-windows で `nvm install` により別バージョンの Node.js へ切り替えたとき、元のバージョンへ入れていた
+  グローバル npm パッケージを新バージョンへ同期するツールを、同一要件で再実装できるようにする。
+
+## 対象システム概要
+
+- 対象: PowerShell モジュール `NvmPackageSync`（`src/NvmPackageSync/`）。ユーザー決定は「nvm-windows」「PowerShell モジュール」。
+- 前提環境: Windows PowerShell 5.1 互換、nvm-windows（実機検証は 1.2.2）、テストは Pester 3.4（`Should Be` 記法）。
+- nvm-windows には install 後フックが無いため、ラッパーコマンド `nvmsync`（関数 `Invoke-NvmSync` のエイリアス）方式とする。
+
+## 実装済み機能要件
+
+- R-01 nvm ルートの解決（実装済み）: `Get-NvmRoot` は環境変数 `NVM_HOME` を優先し（末尾の区切りは除去）、
+  無ければ `nvm root` の出力を解析する（`Current Root: <path>` 形式またはパスのみの行）。解析不能・非0終了はエラー。
+- R-02 外部コマンドの集約（実装済み）: `Invoke-NvmExe -Arguments` と `Invoke-NpmExe -NodeHome -Arguments` が
+  外部プロセス起動の唯一の入口で、戻り値は `[pscustomobject]@{ ExitCode; Output }`。`Invoke-NpmExe` は
+  `<NodeHome>\node.exe` と `<NodeHome>\node_modules\npm\bin\npm-cli.js` を直接起動し、`nvm use` を要さない。
+  両関数は内部関数（非公開）で、テストは `InModuleScope` 内で `Mock` する。
+- R-03 一覧取得（未実装 BL-003）: `Get-NvmGlobalPackage -Version` は `v<ver>\node_modules` を走査して
+  名前とバージョンを返す（スコープ付き対応、リンクは `IsLink` 付きで同期対象外）。
+- R-04 同期（未実装 BL-004・BL-005）: `Sync-NvmPackage -From -To` は差分を `npm install -g` で入れる。
+  既定は最新版（パッケージ名のみ）、`-PreserveVersion` で `name@version`。既定の除外は `npm` と `corepack`
+  （`-Exclude` で追加）。`-WhatIf` 対応。パッケージ単位の失敗は継続し、結果オブジェクト
+  （Name・Version・Status・Message）を出力、要約は `Write-Information`、失敗があれば `Write-Error`。
+- R-05 ラッパー（未実装 BL-006）: `nvmsync install <ver> [-From <ver>]`。同期元の既定は `nvm current`。
+  `nvm install` 成功時のみ同期し、`nvm use` は自動実行しない（管理者権限と UAC を伴うため）。
+
+## 設計方針
+
+- 1ファイルのモジュール（`NvmPackageSync.psm1`）。公開関数は `FunctionsToExport` と `Export-ModuleMember` の双方で絞る。
+- 一覧取得は `npm ls -g` ではなくディレクトリ走査（非アクティブなバージョンでも npm 無しで読める）。
+- 既定を最新版の再インストールにするのは Unix 版 nvm の `reinstall-packages` と同じ挙動で、メジャー更新時の非互換を避けるため。
+
+## 非機能要件
+
+- 性能: 同期先の npm を直接起動する以外に不要なプロセス起動をしない。
+- 信頼性: 1パッケージの失敗で全体を止めない。From と To の検証（同一・未インストールはエラー）を先に行う。
+- セキュリティ/プライバシー: 資格情報を扱わない。外部通信は `npm install -g` のレジストリ接続のみ。
+  ユーザー入力（パッケージ名・バージョン）は引数配列で渡し、文字列連結でコマンドを組み立てない。
+
+## 実装制約
+
+- 文字コード: PowerShell 5.1 は BOM 無し UTF-8 を ANSI と解釈するため、日本語を含む `.ps1`/`.psm1`/`.psd1` は UTF-8 BOM 付きで保存する。
+- テスト: 実環境の nvm・npm・ネットワークを使わない。ファイル系は `TestDrive`、外部起動は Mock。
+  実行は `Invoke-Pester -Path tests -EnableExit`。
+- 品質ゲートの PowerShell 向け定義は未確定（BL-001 要確認）。暫定は構文検査（パーサー）と Pester 3.4。
+- 実機確認は人手検証（BL-008）。
+
+## エージェント実装指示
+
+- 初回実装時: 構成、セットアップ（`Import-Module .\src\NvmPackageSync\NvmPackageSync.psd1`）、テスト実行手順を示す。
+- 追加実装時: 変更ファイル一覧、追加テスト、互換性影響を示し、未記載の要件は既存仕様を維持する。
+- トレーサビリティ: 要件 R-xx を BACKLOG の id と対応させ、実装済みの項目だけを「実装済み」と書く。
+
+<!-- COPILOT_RECORDS:END -->

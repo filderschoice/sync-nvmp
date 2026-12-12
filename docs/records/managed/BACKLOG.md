@@ -98,28 +98,10 @@
   完了条件: >-
     TestDrive 上の疑似ディレクトリ（通常・スコープ付き・package.json 欠落・存在しないバージョン）を使った
     Pester 3.4 のテストが Invoke-Pester -Path tests -EnableExit で全件成功する
-  依存:
-    - BL-002
+  依存: []
   根拠: >-
     npm ls -g の実行ではなくディレクトリ走査を既定にした。非アクティブなバージョンでも npm を起動せずに読め、
     テストを外部プロセス無しで書けるため。読み取りのみで安全性に影響しない
-- id: BL-002
-  区分: 機能追加
-  タスク内容: >-
-    PowerShell モジュール NvmPackageSync の骨格（src/NvmPackageSync/NvmPackageSync.psd1・.psm1、tests/）を作り、
-    nvm ルートの解決（NVM_HOME 環境変数、無ければ nvm root の出力）と、外部コマンド呼び出しを1か所へ集めた
-    モック可能な内部関数（Invoke-NvmExe・Invoke-NpmExe）を実装する。DESIGN.md へ要件・コマンド体系・
-    既定値・テスト方針を反映する
-  優先度: P1
-  状態: 未着手
-  担当: AIエージェント
-  完了条件: >-
-    Import-Module でモジュールが読み込め、ルート解決のテスト（環境変数あり・なし、nvm root の出力解析）が
-    Invoke-Pester -Path tests -EnableExit（Pester 3.4）で全件成功し、DESIGN.md が更新されている
-  依存: []
-  根拠: >-
-    対象は Windows PowerShell 5.1 互換（Pester 3.4 が同梱されている環境で追加導入なしに検証できる）を既定とした。
-    テスト記法は Pester 3.4 の Should Be 形式に限る。品質ゲート定義（BL-001）の確定を待たずに進められる範囲
 - id: BL-001
   区分: 品質ゲート
   タスク内容: >-

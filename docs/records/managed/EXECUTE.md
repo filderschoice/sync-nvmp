@@ -1,0 +1,32 @@
+<!-- markdownlint-disable-file MD041 -->
+<!-- AIエージェント専用実施記録ファイル（ユーザ編集禁止） -->
+<!-- このファイルはAIエージェントがプロンプト指示の処理実行時のみ自動更新します。 -->
+<!-- schema: records.execute.v1 -->
+
+<!-- COPILOT_RECORDS:BEGIN -->
+
+```yaml
+- date: 2026-12-12 12:00
+  summary: NvmPackageSync モジュールの骨格と nvm ルート解決を追加
+  details:
+    変更内容: >-
+      PowerShell モジュールの骨格を作成。Get-NvmRoot（NVM_HOME 優先、無ければ nvm root の出力を解析）と、
+      外部コマンドを集約した内部関数 Invoke-NvmExe・Invoke-NpmExe を実装。Pester 3.4 のテストを追加。
+      日本語を含む PowerShell ファイルは UTF-8 BOM 付きで保存（5.1 の文字化け対策）。DESIGN.md を新規作成
+    変更ファイル:
+      - src/NvmPackageSync/NvmPackageSync.psd1
+      - src/NvmPackageSync/NvmPackageSync.psm1
+      - tests/NvmPackageSync.Tests.ps1
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+      - docs/records/managed/BACKLOG.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      Invoke-Pester -Path tests -EnableExit ／ PowerShell パーサーによる構文検査 ／ markdownlint-cli2 ／
+      validate-records.py ／ scan-secrets.py
+    検証結果: >-
+      成功 - Pester 7件中7件成功、構文検査エラー0、markdownlint・validate-records・scan-secrets 合格
+    関連ID:
+      - BL-002
+```
+<!-- COPILOT_RECORDS:END -->
