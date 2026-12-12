@@ -517,3 +517,175 @@ Describe 'npmrc のコピー' {
         }
     }
 }
+
+Describe 'corepack enable の再適用' {
+    function New-CorepackRoot($name, $shims, $npmPkgs, $withCorepack) {
+        $r = Join-Path $TestDrive $name
+        foreach ($v in @('18.0.0', '20.0.0')) { New-Item -ItemType Directory -Path (Join-Path $r "v$v\node_modules") -Force | Out-Null }
+        foreach ($s in $shims) { Set-Content -LiteralPath (Join-Path $r "v18.0.0\$s.cmd") -Value '@echo off' -Encoding ASCII }
+        foreach ($n in $npmPkgs) {
+            $d = Join-Path $r "v18.0.0\node_modules\$n"
+            New-Item -ItemType Directory -Path $d -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $d 'package.json') -Value ('{"name":"' + $n + '","version":"1.0.0"}') -Encoding UTF8
+        }
+        if ($withCorepack) {
+            $d = Join-Path $r 'v20.0.0\node_modules\corepack\dist'
+            New-Item -ItemType Directory -Path $d -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $d 'corepack.js') -Value '// dummy' -Encoding ASCII
+        }
+        $r
+    }
+    $global:CpRoots = @{
+        both    = New-CorepackRoot 'cp-both' @('yarn', 'pnpm') @() $true
+        yarn    = New-CorepackRoot 'cp-yarn' @('yarn') @() $true
+        pnpm    = New-CorepackRoot 'cp-pnpm' @('pnpm') @() $true
+        npmyarn = New-CorepackRoot 'cp-npmyarn' @('yarn', 'pnpm') @('yarn') $true
+        none    = New-CorepackRoot 'cp-none' @() @() $true
+        nocp    = New-CorepackRoot 'cp-nocp' @('yarn') @() $false
+        whatif  = New-CorepackRoot 'cp-whatif' @('yarn') @() $true
+        skip    = New-CorepackRoot 'cp-skip' @('yarn') @() $true
+        fail    = New-CorepackRoot 'cp-fail' @('yarn') @() $true
+        throws  = New-CorepackRoot 'cp-throws' @('yarn') @() $true
+        relay   = New-CorepackRoot 'cp-relay' @() @() $true
+    }
+
+    Context '両方のシム' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-CorepackExe { [pscustomobject]@{ ExitCode = 0; Output = @() } }
+            $global:CpOut = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:CpRoots.both 6>$null)
+        }
+        It '検出した両方の名前と --install-directory で起動し Installed' {
+            $o = $global:CpOut | Where-Object Kind -eq 'Corepack'
+            $o.Status | Should Be 'Installed'
+            $o.Name | Should Be 'corepack'
+            InModuleScope NvmPackageSync {
+                Assert-MockCalled Invoke-CorepackExe -Times 1 -Exactly -ParameterFilter {
+                    $NodeHome -eq (Join-Path $global:CpRoots.both 'v20.0.0') -and
+                    ($Arguments -join '|') -eq ('enable|--install-directory|' + (Join-Path $global:CpRoots.both 'v20.0.0') + '|yarn|pnpm')
+                }
+            }
+        }
+    }
+    Context 'yarn のみ' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-CorepackExe { [pscustomobject]@{ ExitCode = 0; Output = @() } }
+            Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:CpRoots.yarn 6>$null | Out-Null
+        }
+        It 'yarn だけを渡す' {
+            InModuleScope NvmPackageSync {
+                Assert-MockCalled Invoke-CorepackExe -Times 1 -Exactly -ParameterFilter { $Arguments[-1] -eq 'yarn' -and $Arguments.Count -eq 4 }
+            }
+        }
+    }
+    Context 'pnpm のみ' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-CorepackExe { [pscustomobject]@{ ExitCode = 0; Output = @() } }
+            Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:CpRoots.pnpm 6>$null | Out-Null
+        }
+        It 'pnpm だけを渡す' {
+            InModuleScope NvmPackageSync {
+                Assert-MockCalled Invoke-CorepackExe -Times 1 -Exactly -ParameterFilter { $Arguments[-1] -eq 'pnpm' -and $Arguments.Count -eq 4 }
+            }
+        }
+    }
+    Context 'npm で入れた yarn' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-NpmExe { [pscustomobject]@{ ExitCode = 0; Output = @() } }
+            Mock Invoke-CorepackExe { [pscustomobject]@{ ExitCode = 0; Output = @() } }
+            Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:CpRoots.npmyarn 6>$null | Out-Null
+        }
+        It 'yarn は対象外で pnpm だけを corepack に渡す' {
+            InModuleScope NvmPackageSync {
+                Assert-MockCalled Invoke-CorepackExe -Times 1 -Exactly -ParameterFilter { $Arguments[-1] -eq 'pnpm' -and $Arguments.Count -eq 4 }
+            }
+        }
+    }
+    Context 'シムが無い' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-CorepackExe { throw '呼ばれてはならない' }
+            $global:CpOut = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:CpRoots.none 6>$null)
+        }
+        It '結果を出さず corepack を呼ばない' {
+            @($global:CpOut | Where-Object Kind -eq 'Corepack').Count | Should Be 0
+            InModuleScope NvmPackageSync { Assert-MockCalled Invoke-CorepackExe -Times 0 -Exactly }
+        }
+    }
+    Context '新版に corepack が無い' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-CorepackExe { throw '呼ばれてはならない' }
+            $global:CpOut = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:CpRoots.nocp 6>$null)
+        }
+        It '失敗ではなく Skipped（同梱されていない旨）' {
+            $o = $global:CpOut | Where-Object Kind -eq 'Corepack'
+            $o.Status | Should Be 'Skipped'
+            $o.Message | Should Match '同梱されていません'
+            InModuleScope NvmPackageSync { Assert-MockCalled Invoke-CorepackExe -Times 0 -Exactly }
+        }
+    }
+    Context '-WhatIf' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-CorepackExe { throw '呼ばれてはならない' }
+            $global:CpOut = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:CpRoots.whatif -WhatIf 6>$null)
+        }
+        It 'Status WhatIf で corepack を呼ばない' {
+            ($global:CpOut | Where-Object Kind -eq 'Corepack').Status | Should Be 'WhatIf'
+            InModuleScope NvmPackageSync { Assert-MockCalled Invoke-CorepackExe -Times 0 -Exactly }
+        }
+    }
+    Context '-SkipCorepack' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-CorepackExe { throw '呼ばれてはならない' }
+            $global:CpOut = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:CpRoots.skip -SkipCorepack 6>$null)
+        }
+        It '結果を出さず corepack を呼ばない' {
+            @($global:CpOut | Where-Object Kind -eq 'Corepack').Count | Should Be 0
+            InModuleScope NvmPackageSync { Assert-MockCalled Invoke-CorepackExe -Times 0 -Exactly }
+        }
+    }
+    Context '非0終了' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-CorepackExe { [pscustomobject]@{ ExitCode = 2; Output = @('boom') } }
+            $global:CpOut = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:CpRoots.fail -ErrorAction SilentlyContinue -ErrorVariable errs 6>$null)
+            $global:CpErrs = @($errs)
+        }
+        It 'Failed（終了コード）と設定の失敗の Write-Error' {
+            $o = $global:CpOut | Where-Object Kind -eq 'Corepack'
+            $o.Status | Should Be 'Failed'
+            $o.Message | Should Match '終了コード 2'
+            @($global:CpErrs | Where-Object { "$_" -match '1 件の設定の同期に失敗' }).Count | Should Be 1
+        }
+    }
+    Context '起動の例外' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-CorepackExe { throw '起動失敗' }
+            $global:CpOut = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:CpRoots.throws -ErrorAction SilentlyContinue 6>$null)
+        }
+        It 'Failed と理由' {
+            $o = $global:CpOut | Where-Object Kind -eq 'Corepack'
+            $o.Status | Should Be 'Failed'
+            $o.Message | Should Match '起動失敗'
+        }
+    }
+    Context 'Invoke-NvmSync からの中継' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-NvmExe { [pscustomobject]@{ ExitCode = 0; Output = @() } }
+            Mock Sync-NvmPackage { }
+            Invoke-NvmSync install 20.0.0 -From 18.0.0 -Root $global:CpRoots.relay -SkipCorepack
+            Invoke-NvmSync install 20.0.0 -From 18.0.0 -Root $global:CpRoots.relay
+        }
+        It '-SkipCorepack を引き渡す（未指定なら渡さない）' {
+            InModuleScope NvmPackageSync {
+                Assert-MockCalled Sync-NvmPackage -Times 1 -Exactly -ParameterFilter { $SkipCorepack }
+                Assert-MockCalled Sync-NvmPackage -Times 1 -Exactly -ParameterFilter { -not $SkipCorepack }
+            }
+        }
+    }
+    It 'Invoke-CorepackExe は公開されない' {
+        @(Get-Command -Module NvmPackageSync | Where-Object Name -eq 'Invoke-CorepackExe').Count | Should Be 0
+    }
+    It 'Invoke-CorepackExe は corepack.js が無ければ例外' {
+        InModuleScope NvmPackageSync {
+            { Invoke-CorepackExe -NodeHome (Join-Path $global:CpRoots.nocp 'v20.0.0') -Arguments @('enable') } | Should Throw
+        }
+    }
+}

@@ -33,6 +33,24 @@ function Invoke-NpmExe {
     [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = @($out) }
 }
 
+function Invoke-CorepackExe {
+    # 指定バージョンの node.exe で node_modules\corepack\dist\corepack.js を直接起動する（nvm use を要さない）。
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$NodeHome,
+        [string[]]$Arguments = @()
+    )
+
+    $node = Join-Path $NodeHome 'node.exe'
+    $corepackJs = Join-Path $NodeHome 'node_modules\corepack\dist\corepack.js'
+    foreach ($p in @($node, $corepackJs)) {
+        if (-not (Test-Path -LiteralPath $p)) { throw "ファイルが見つかりません: $p" }
+    }
+    $ErrorActionPreference = 'Continue'
+    $out = & $node $corepackJs @Arguments 2>&1 | ForEach-Object { "$_" }
+    [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = @($out) }
+}
+
 function ConvertTo-NvmVersion {
     # x.y.z 形式（先頭の v は可）だけを受け付け、v を除いた文字列を返す（パス組み立てへの逸脱を防ぐ）。
     [CmdletBinding()]
@@ -148,6 +166,9 @@ function Sync-NvmPackage {
         パッケージの後に、同期元の etc\npmrc（グローバル npmrc）があれば同期先の同じ位置へコピーする（Kind は Npmrc）。
         同期先に既存の npmrc があれば上書きしない。npmrc は認証情報を含み得るため内容は読まず・表示しない。
         -SkipNpmrc でコピーを行わない。
+        続けて corepack enable を再適用する。同期元の直下に yarn.cmd・pnpm.cmd があり、同名のグローバルパッケージが
+        同期元の node_modules に無い（npm で入れたものではない）ものを corepack 由来とみなし、同期先の corepack で
+        検出した名前だけを有効化する（Kind は Corepack）。同期先に corepack が無ければ Skipped。-SkipCorepack で行わない。
     #>
     [CmdletBinding(SupportsShouldProcess)]
     param(
@@ -156,6 +177,7 @@ function Sync-NvmPackage {
         [string[]]$Exclude = @(),
         [switch]$PreserveVersion,
         [switch]$SkipNpmrc,
+        [switch]$SkipCorepack,
         [string]$Root
     )
 
@@ -174,7 +196,8 @@ function Sync-NvmPackage {
     $nodeHome = Join-Path $Root "v$toVer"
     $results = New-Object System.Collections.Generic.List[object]
 
-    foreach ($pkg in @(Get-NvmGlobalPackage -Version $fromVer -Root $Root)) {
+    $sourcePackages = @(Get-NvmGlobalPackage -Version $fromVer -Root $Root)
+    foreach ($pkg in $sourcePackages) {
         $key = $pkg.Name.ToLowerInvariant()
         $status = $null
         $message = ''
@@ -233,6 +256,37 @@ function Sync-NvmPackage {
         }
     }
 
+    if (-not $SkipCorepack) {
+        $fromHome = Join-Path $Root "v$fromVer"
+        $sourceNames = @($sourcePackages | ForEach-Object { $_.Name.ToLowerInvariant() })
+        $shims = @('yarn', 'pnpm' | Where-Object {
+                (Test-Path -LiteralPath (Join-Path $fromHome "$_.cmd") -PathType Leaf) -and ($sourceNames -notcontains $_)
+            })
+        if ($shims.Count -gt 0) {
+            $status = $null
+            $message = ''
+            $corepackJs = Join-Path $nodeHome 'node_modules\corepack\dist\corepack.js'
+            $enableArgs = @('enable', '--install-directory', $nodeHome) + $shims
+            $label = 'corepack enable ' + ($shims -join ' ')
+            if (-not (Test-Path -LiteralPath $corepackJs -PathType Leaf)) {
+                $status = 'Skipped'; $message = "同期先の Node.js に corepack が同梱されていません（$label は行いません）"
+            } elseif ($PSCmdlet.ShouldProcess("v$toVer", $label)) {
+                try {
+                    $r = Invoke-CorepackExe -NodeHome $nodeHome -Arguments $enableArgs
+                    if ($r.ExitCode -eq 0) { $status = 'Installed'; $message = $label }
+                    else { $status = 'Failed'; $message = "終了コード $($r.ExitCode)" }
+                } catch {
+                    $status = 'Failed'; $message = $_.Exception.Message
+                }
+            } else {
+                $status = 'WhatIf'; $message = $label
+            }
+            $obj = New-NvmSyncResult -Kind 'Corepack' -Name 'corepack' -Status $status -Message $message
+            $results.Add($obj)
+            $obj
+        }
+    }
+
     $count = { param($st) @($results | Where-Object { $_.Status -eq $st }).Count }
     $failed = & $count 'Failed'
     $pkgFailed = @($results | Where-Object { $_.Status -eq 'Failed' -and $_.Kind -eq 'Package' }).Count
@@ -259,6 +313,7 @@ function Invoke-NvmSync {
         [string[]]$Exclude = @(),
         [switch]$PreserveVersion,
         [switch]$SkipNpmrc,
+        [switch]$SkipCorepack,
         [string]$Root
     )
 
@@ -285,7 +340,7 @@ function Invoke-NvmSync {
         return
     }
 
-    Sync-NvmPackage -From $fromVer -To $toVer -Exclude $Exclude -PreserveVersion:$PreserveVersion -SkipNpmrc:$SkipNpmrc -Root $Root -WhatIf:$WhatIfPreference
+    Sync-NvmPackage -From $fromVer -To $toVer -Exclude $Exclude -PreserveVersion:$PreserveVersion -SkipNpmrc:$SkipNpmrc -SkipCorepack:$SkipCorepack -Root $Root -WhatIf:$WhatIfPreference
 }
 
 Set-Alias -Name nvmsync -Value Invoke-NvmSync

@@ -81,6 +81,23 @@ nvmsync install 20.11.0 -SkipNpmrc
 - npmrc には認証情報が含まれ得るため、内容は読まず・表示せずにファイル単位でコピーします。
   コピーに失敗すると `Failed`（理由つき）になり、設定の同期の失敗としてエラーで知らせます。
 
+### corepack enable の再適用
+
+同期元の直下に `yarn.cmd`・`pnpm.cmd` があり、同名のグローバルパッケージが同期元の `node_modules` に無い
+（npm で入れたものではない）場合に corepack 由来とみなし、同期先の corepack で検出した名前だけを有効化します
+（`corepack enable --install-directory <同期先> yarn pnpm` 相当。`Kind` は `Corepack`、`Name` は `corepack`）。
+
+```powershell
+Sync-NvmPackage -From 18.19.0 -To 20.11.0 -SkipCorepack
+nvmsync install 20.11.0 -SkipCorepack
+```
+
+- 管理者権限は不要で、書き込み先は同期先のディレクトリに限ります（`nvm use` も不要）。
+- 同期元にシムが無ければ何も出力しません。同期先に corepack が同梱されていない場合（Node.js v25 以降）は
+  失敗ではなく `Skipped` です。
+- `-WhatIf` では実行せず `WhatIf` を返します。非0終了・起動の例外は `Failed`（理由つき）です。
+- `-SkipCorepack` で無効化します。
+
 ### Get-NvmGlobalPackage
 
 指定バージョンのグローバルパッケージを、`node_modules` の走査で一覧します（npm は起動しません）。

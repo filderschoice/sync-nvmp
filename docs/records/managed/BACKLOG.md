@@ -20,7 +20,6 @@
     実機で npmrc のコピーと非上書き、corepack の再適用、npm のバージョン追従（指定時のみ）、ドライランの4点が
     期待どおりであることをユーザーが確認し、結果を記録する
   依存:
-    - BL-011
     - BL-012
   根拠: >-
     実機の nvm・npm・corepack と npm レジストリ（外部通信）を使うため自動検証の対象外とし、ループの完了判定から除外する。
@@ -49,30 +48,6 @@
     に限って検証し、引数配列で渡す（文字列連結でコマンドを組み立てない既存方針の維持）。旧版の npm が新版の同梱より
     古い場合も指定どおり入れる（ユーザーが明示的に指定したときだけ動くため）。外部通信は既存の npm install -g と同じ
     レジストリ接続に限られ、新たな外部サービスや権限を伴わない
-- id: BL-011
-  区分: 機能追加
-  タスク内容: >-
-    corepack enable の再適用を追加する。旧版ディレクトリ直下に yarn.cmd・pnpm.cmd があり、かつ旧版の node_modules に
-    同名のグローバルパッケージが無い（npm で入れたものではない）場合に corepack 由来とみなし、新版の corepack で
-    検出した名前だけを有効化する（新版の node.exe で node_modules\corepack\dist\corepack.js を直接起動し、
-    enable --install-directory <新版ディレクトリ> <yarn・pnpm のうち検出したもの>）。外部起動は Invoke-NpmExe と同じ形の
-    内部関数 Invoke-CorepackExe に集約して非公開とする。結果は同期の結果オブジェクト（Kind あり）（Kind は Corepack、Name は corepack）で、
-    成功は Installed、-WhatIf は WhatIf、新版に corepack.js が無ければ Skipped（同梱されていない旨）、非0終了・例外は Failed。
-    旧版にシムが無ければ結果を出さない。スイッチ -SkipCorepack で無効化できる。
-    Pester 3.4 のモックと TestDrive でテストを追加し、DESIGN.md（R-02・R-04・R-05）と README.md に反映する
-  優先度: P1
-  状態: 未着手
-  担当: AIエージェント
-  完了条件: >-
-    シムの検出（yarn のみ・pnpm のみ・両方・npm で入れた yarn は対象外・無し）、corepack 起動の引数、新版に corepack が無い場合、
-    -WhatIf、-SkipCorepack、失敗時の Failed、Invoke-CorepackExe が公開されないことをテストし、品質ゲートがすべて成功する。
-    DESIGN.md と README.md に記載がある
-  依存: []
-  根拠: >-
-    既定値で決めたこと。引数なしの corepack enable は旧版で使っていなかったシムまで作るため、検出した名前だけを渡す。
-    --install-directory を明示するのは、nvm use をせずに起動したとき書き込み先を新版ディレクトリに限るため（管理者権限を要さない）。
-    npm で入れた yarn・pnpm はパッケージの同期で入るため corepack の対象から外す。Node.js v25 以降は corepack を同梱しないため、
-    その場合は失敗ではなく Skipped とする。既定で有効にするのはユーザーの指示が追従を求めているためで、無効化の手段を残す
 - id: BL-008
   区分: 人手検証
   タスク内容: >-

@@ -4,6 +4,7 @@
 
 ## 2026-12-13
 
+- corepack enable の再適用を追加した（旧版の yarn・pnpm のシムから検出、同期先の corepack を直接起動、-SkipCorepack で無効化）（BL-011）。
 - グローバル npmrc のコピーを追加した（旧版の etc\npmrc を新版へコピー、既存は上書きしない、-SkipNpmrc で無効化）。
   結果オブジェクトへ Kind プロパティを追加した（BL-010）。
 - nvm の切り替えで追従しない設定の同期（グローバル npmrc のコピー、corepack enable の再適用、npm 自体のバージョン追従）を

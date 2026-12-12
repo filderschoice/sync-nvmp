@@ -6,6 +6,30 @@
 <!-- COPILOT_RECORDS:BEGIN -->
 
 ```yaml
+- date: 2026-12-13 10:30
+  summary: corepack enable の再適用を追加
+  details:
+    変更内容: >-
+      内部関数 Invoke-CorepackExe（同期先の node.exe で corepack.js を直接起動）を追加。Sync-NvmPackage が npmrc の後に、
+      同期元直下の yarn.cmd・pnpm.cmd（npm で入れたものを除く）を検出し、検出した名前だけを enable --install-directory
+      <同期先> で有効化する。同期先に corepack.js が無ければ Skipped、-WhatIf は WhatIf、非0終了・例外は Failed。
+      -SkipCorepack を Sync-NvmPackage と Invoke-NvmSync に追加。シム検出・引数・Skipped・WhatIf・失敗・非公開をテスト
+    変更ファイル:
+      - src/NvmPackageSync/NvmPackageSync.psm1
+      - tests/NvmPackageSync.Tests.ps1
+      - README.md
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+      - docs/records/managed/BACKLOG.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート（構文検査、Invoke-Pester -Path tests -EnableExit、markdownlint-cli2、
+      validate-records.py、scan-secrets.py）。脆弱性チェックは対象外
+    検証結果: >-
+      成功 - 構文検査エラー0、Pester 63件中63件成功、markdownlint・validate-records・scan-secrets 合格。
+      Invoke-CorepackExe の実プロセス起動は未検証（BL-013 の実機確認で確認する）
+    関連ID:
+      - BL-011
 - date: 2026-12-13 10:00
   summary: グローバル npmrc のコピーと結果オブジェクトの Kind を追加
   details:
