@@ -29,7 +29,8 @@
   `Invoke-CorepackExe` は同じ形で `<NodeHome>\node_modules\corepack\dist\corepack.js` を起動する（無ければ例外）。
   3関数は内部関数（非公開）で、テストは `InModuleScope` 内で `Mock` する。呼び出し元が
   `$ErrorActionPreference = 'Stop'` でも native の stderr で終了エラー化しないよう、関数内で `Continue` にして終了コードで判定する
-  （`Invoke-NvmExe` は偽の nvm.cmd でテスト済み。`Invoke-NpmExe` は同じ実装だが実プロセス起動は未検証）。
+  （`Invoke-NvmExe` は偽の nvm.cmd でテスト済み。2026-12-13 の実機確認（BL-013）で、`Invoke-NvmExe` の `nvm install`、`Invoke-NpmExe` の
+  `npm install -g` と `npm@<ver>` の実行、`Invoke-CorepackExe` の `corepack enable` が実プロセスとして動作した。逆方向の同期は未確認）。
 - R-03 一覧取得（実装済み）: `Get-NvmGlobalPackage -Version <ver> [-Root]` は `v<ver>\node_modules` を走査し、
   `Name`・`Version`・`IsLink`・`Path` を返す。`@scope` 配下は `@scope/name`、`.` 始まりのディレクトリは除外、
   package.json が無い・読めないものは警告して除く。ジャンクション・シンボリックリンク（ReparsePoint）は
@@ -123,7 +124,7 @@
   実行は `Invoke-Pester -Path tests -EnableExit`。
 - 品質ゲートの PowerShell 向け定義は確定済み（CLAUDE.md の品質ゲート定義）。構文検査（`scripts/check-powershell-syntax.ps1`。
   対象ファイルが0件または構文エラーがあれば終了コード1）、Pester 3.4、脆弱性チェックは依存が無いため対象外。
-- 実機確認は人手検証（BL-008・BL-013・BL-017）。インストール関連のテストは `-ModulesRoot` で一時ディレクトリへ向け、
+- 実機確認は人手検証（BL-008・BL-017。BL-013 は 2026-12-13 に確認済み、BL-008 は失敗継続のみ未確認）。インストール関連のテストは `-ModulesRoot` で一時ディレクトリへ向け、
   実環境の Modules や `$PROFILE` を触らない。
 
 ## エージェント実装指示
