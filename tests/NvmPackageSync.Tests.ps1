@@ -184,4 +184,55 @@ Describe 'Sync-NvmPackage' {
             }
         }
     }
+
+    Context 'npm の一部が失敗する' {
+        InModuleScope NvmPackageSync {
+            $root = $global:NvmSyncTestRoot
+            Mock Invoke-NpmExe {
+                $spec = $Arguments[2]
+                if ($spec -eq 'typescript') { return [pscustomobject]@{ ExitCode = 1; Output = @('boom') } }
+                if ($spec -eq 'eslint') { throw '起動失敗' }
+                [pscustomobject]@{ ExitCode = 0; Output = @() }
+            }
+            $out = Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $root -ErrorAction SilentlyContinue -ErrorVariable errs 6>&1
+            $global:NvmSyncOut = $out
+            $global:NvmSyncErrs = @($errs)
+        }
+        $objs = @($global:NvmSyncOut | Where-Object { $_ -is [pscustomobject] })
+        $info = @($global:NvmSyncOut | Where-Object { $_ -is [System.Management.Automation.InformationRecord] })
+
+        It '失敗しても後続のパッケージを処理する' {
+            ($objs | Where-Object Name -eq 'rimraf').Status | Should Be 'Installed'
+            ($objs | Where-Object Name -eq '@angular/cli').Status | Should Be 'Installed'
+        }
+        It '失敗は Status Failed と Message を持つ（非0終了と例外の両方）' {
+            ($objs | Where-Object Name -eq 'typescript').Status | Should Be 'Failed'
+            ($objs | Where-Object Name -eq 'typescript').Message | Should Match '終了コード 1'
+            ($objs | Where-Object Name -eq 'eslint').Status | Should Be 'Failed'
+            ($objs | Where-Object Name -eq 'eslint').Message | Should Match '起動失敗'
+        }
+        It '除外・導入済み・リンクは Excluded / Skipped' {
+            ($objs | Where-Object Name -eq 'npm').Status | Should Be 'Excluded'
+            ($objs | Where-Object Name -eq 'corepack').Status | Should Be 'Excluded'
+            ($objs | Where-Object Name -eq 'yarn').Status | Should Be 'Skipped'
+            ($objs | Where-Object Name -eq 'x').Status | Should Be 'Skipped'
+        }
+        It '要約を Information ストリームへ件数付きで出す' {
+            $info.Count | Should Be 1
+            "$($info[0].MessageData)" | Should Match 'Installed 2 / Skipped 2 / Excluded 2 / Failed 2 / WhatIf 0'
+        }
+        It '失敗が1件以上なら Write-Error する' {
+            @($global:NvmSyncErrs | Where-Object { "$_" -match '2 件のパッケージの同期に失敗' }).Count | Should Be 1
+        }
+    }
+    Context '-WhatIf' {
+        InModuleScope NvmPackageSync {
+            $root = $global:NvmSyncTestRoot
+            Mock Invoke-NpmExe { throw '呼ばれてはならない' }
+            $global:NvmSyncWhatIf = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $root -WhatIf 6>$null)
+        }
+        It '対象は Status WhatIf で出力される' {
+            @($global:NvmSyncWhatIf | Where-Object Status -eq 'WhatIf').Count | Should Be 4
+        }
+    }
 }

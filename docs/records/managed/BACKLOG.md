@@ -47,25 +47,11 @@
   完了条件: >-
     nvm をモックした Pester 3.4 のテスト（同期元の既定値、install 失敗時に同期しない、引数の引き渡し）が
     Invoke-Pester -Path tests -EnableExit で全件成功する
-  依存:
-    - BL-005
+  依存: []
   根拠: >-
     nvm-windows には install 後フックが無いためラッパー方式とした（ユーザー決定の PowerShell モジュール形式に沿う）。
     nvm use は nvm-windows でシンボリックリンク作成に管理者権限を要し UAC を伴うため自動実行しない既定値を選んだ。
     利用者が明示的に切り替えるだけなので安全側
-- id: BL-005
-  区分: 機能追加
-  タスク内容: >-
-    Sync-NvmPackage でパッケージ単位の失敗を捕捉して残りを継続し、パッケージごとの結果オブジェクト
-    （Name・Version・Status〔Installed/Skipped/Excluded/Failed/WhatIf〕・Message）をパイプラインへ出力する。
-    最後に件数の要約を Write-Host ではなく Write-Information で表示し、失敗が1件以上なら Write-Error で知らせる
-  優先度: P2
-  状態: 未着手
-  担当: AIエージェント
-  完了条件: >-
-    npm の一部失敗をモックしたテストで、後続パッケージが処理されること・結果オブジェクトの Status・
-    要約の件数が検証され、Invoke-Pester -Path tests -EnableExit で全件成功する
-  依存: []
 ```
 
 <!-- COPILOT_RECORDS:END -->

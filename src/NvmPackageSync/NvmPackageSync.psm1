@@ -141,20 +141,43 @@ function Sync-NvmPackage {
 
     $excluded = @('npm', 'corepack') + @($Exclude) | ForEach-Object { "$_".ToLowerInvariant() }
     $existing = @(Get-NvmGlobalPackage -Version $toVer -Root $Root -WarningAction SilentlyContinue | ForEach-Object { $_.Name.ToLowerInvariant() })
-    $targets = @(Get-NvmGlobalPackage -Version $fromVer -Root $Root | Where-Object {
-            -not $_.IsLink -and
-            ($excluded -notcontains $_.Name.ToLowerInvariant()) -and
-            ($existing -notcontains $_.Name.ToLowerInvariant())
-        })
-
     $nodeHome = Join-Path $Root "v$toVer"
-    foreach ($pkg in $targets) {
-        $spec = if ($PreserveVersion) { "$($pkg.Name)@$($pkg.Version)" } else { $pkg.Name }
-        if ($PSCmdlet.ShouldProcess("v$toVer", "npm install -g $spec")) {
-            $r = Invoke-NpmExe -NodeHome $nodeHome -Arguments @('install', '-g', $spec)
-            if ($r.ExitCode -ne 0) { Write-Error "$spec のインストールに失敗しました（終了コード $($r.ExitCode)）。" }
+    $results = New-Object System.Collections.Generic.List[object]
+
+    foreach ($pkg in @(Get-NvmGlobalPackage -Version $fromVer -Root $Root)) {
+        $key = $pkg.Name.ToLowerInvariant()
+        $status = $null
+        $message = ''
+        if ($excluded -contains $key) {
+            $status = 'Excluded'; $message = '除外対象'
+        } elseif ($pkg.IsLink) {
+            $status = 'Skipped'; $message = 'リンク（npm link）のため同期しません'
+        } elseif ($existing -contains $key) {
+            $status = 'Skipped'; $message = '同期先に導入済み'
+        } else {
+            $spec = if ($PreserveVersion) { "$($pkg.Name)@$($pkg.Version)" } else { $pkg.Name }
+            if ($PSCmdlet.ShouldProcess("v$toVer", "npm install -g $spec")) {
+                try {
+                    $r = Invoke-NpmExe -NodeHome $nodeHome -Arguments @('install', '-g', $spec)
+                    if ($r.ExitCode -eq 0) { $status = 'Installed'; $message = $spec }
+                    else { $status = 'Failed'; $message = "終了コード $($r.ExitCode)" }
+                } catch {
+                    $status = 'Failed'; $message = $_.Exception.Message
+                }
+            } else {
+                $status = 'WhatIf'; $message = "npm install -g $spec"
+            }
         }
+        $obj = [pscustomobject]@{ Name = $pkg.Name; Version = $pkg.Version; Status = $status; Message = $message }
+        $results.Add($obj)
+        $obj
     }
+
+    $count = { param($st) @($results | Where-Object { $_.Status -eq $st }).Count }
+    $failed = & $count 'Failed'
+    Write-Information ("同期結果 v{0} -> v{1}: Installed {2} / Skipped {3} / Excluded {4} / Failed {5} / WhatIf {6}" -f `
+            $fromVer, $toVer, (& $count 'Installed'), (& $count 'Skipped'), (& $count 'Excluded'), $failed, (& $count 'WhatIf')) -InformationAction Continue
+    if ($failed -gt 0) { Write-Error "$failed 件のパッケージの同期に失敗しました。" }
 }
 
 Export-ModuleMember -Function 'Get-NvmRoot', 'Get-NvmGlobalPackage', 'Sync-NvmPackage'

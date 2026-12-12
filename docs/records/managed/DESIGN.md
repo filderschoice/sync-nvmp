@@ -31,14 +31,17 @@
   package.json が無い・読めないものは警告して除く。ジャンクション・シンボリックリンク（ReparsePoint）は
   `IsLink = $true` で返し同期対象にしない。バージョンは先頭の `v` 付きでも可。未インストールのバージョンはエラー、
   node_modules が無ければ空。
-- R-04 同期（BL-004 実装済み、結果オブジェクトと要約は BL-005 で未実装）: `Sync-NvmPackage -From -To [-Exclude]
-  [-PreserveVersion] [-Root]`（SupportsShouldProcess）は、同期元の一覧から、同期先に同名があるもの・リンク・除外対象
-  （既定 `npm` と `corepack`、`-Exclude` で追加。比較は大文字小文字を区別しない）を除いた差分を、
-  `Invoke-NpmExe` で `install -g <spec>` する。`<spec>` は既定がパッケージ名のみ（最新版）、`-PreserveVersion` で
-  `name@version`。`-WhatIf` では npm を呼ばない。From と To が同じ、またはどちらかが未インストールならエラー
-  （先頭の `v` は除去して比較）。現状の失敗時は非終了エラーで次のパッケージへ進む。
-  BL-005 で結果オブジェクト（Name・Version・Status〔Installed/Skipped/Excluded/Failed/WhatIf〕・Message）、
-  `Write-Information` の件数要約、失敗が1件以上なら `Write-Error` を追加する。
+- R-04 同期（実装済み BL-004・BL-005）: `Sync-NvmPackage -From -To [-Exclude] [-PreserveVersion] [-Root]`
+  （SupportsShouldProcess）は、同期元の全パッケージを走査し、パッケージごとに結果オブジェクト
+  （`Name`・`Version`・`Status`・`Message`）をパイプラインへ出力する。`Status` は次のとおり。
+  `Excluded`（除外対象。既定 `npm` と `corepack`、`-Exclude` で追加。比較は大文字小文字を区別しない）、
+  `Skipped`（リンク、または同期先に同名が導入済み）、`Installed`、`Failed`（npm の非0終了または起動の例外。
+  `Message` に理由）、`WhatIf`（`-WhatIf` で npm を呼ばない場合）。
+  インストールは `Invoke-NpmExe` で `install -g <spec>`。`<spec>` は既定がパッケージ名のみ（最新版）、
+  `-PreserveVersion` で `name@version`。1件の失敗で止めず残りを処理する。
+  最後に件数の要約（Installed・Skipped・Excluded・Failed・WhatIf）を `Write-Information`
+  （`-InformationAction Continue` で表示）で出し、Failed が1件以上なら `Write-Error`（非終了）で知らせる。
+  From と To が同じ、またはどちらかが未インストールならエラー（先頭の `v` は除去して比較）。
 - R-05 ラッパー（未実装 BL-006）: `nvmsync install <ver> [-From <ver>]`。同期元の既定は `nvm current`。
   `nvm install` 成功時のみ同期し、`nvm use` は自動実行しない（管理者権限と UAC を伴うため）。
 
