@@ -4,6 +4,16 @@
 
 ## 2026-12-13
 
+- install.ps1 の復元失敗時は退避先を警告して元の例外を再送出し、退避の削除失敗は警告して続行するようにした。
+  テストの判定を厳密にし、README・DESIGN の保証範囲と既知の制約を追記した（BL-019）。
+- install.ps1・uninstall.ps1 のレビュー指摘を修正した（-ModulesRoot の絶対パス化、-Force 時の psd1 確認、退避してから配置して失敗時は旧版へ戻す、
+  配置先と元の包含関係の拒否、テスト追加、README と DESIGN の記述修正）（BL-018）。
+- scripts\uninstall.ps1 を追加し、README の導入手順を install.ps1 推奨へ改めた（Import-Module・$PROFILE 追記は代替手段として残す）。
+  DESIGN.md へ R-06 を追加した（BL-016）。
+- scripts\install.ps1 を追加した（利用者単位の Modules 配下へジャンクションまたはコピーで配置、-Force・-WhatIf 対応）。
+  構文検査の対象へ scripts 配下を加えた（BL-015）。
+- モジュールの読み込みを毎回行わずに済むよう、利用者単位の Modules 配下へ配置する install.ps1・uninstall.ps1 を
+  BACKLOG へ起票した（BL-015・BL-016）。実機での確認（BL-017）は人手検証とした。
 - レビュー指摘を修正した。npmrc のコピーを上書きしない API に変更、npm バージョン検証の末尾改行の拒否、
   テストと README の補足を追加した（BL-014）。
 - npm 自体のバージョン追従をオプション（-SyncNpmVersion、既定は無効）で追加した（BL-012）。

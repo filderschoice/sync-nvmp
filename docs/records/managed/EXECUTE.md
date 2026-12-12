@@ -6,6 +6,103 @@
 <!-- COPILOT_RECORDS:BEGIN -->
 
 ```yaml
+- date: 2026-12-13 15:30
+  summary: install.ps1 の復元失敗・退避削除失敗の扱いとテストを修正
+  details:
+    変更内容: >-
+      install.ps1 の失敗時の復元を try/catch で包み、復元に失敗したら退避先の完全パスを警告して元の例外を再送出する。
+      配置成功後の退避の削除に失敗したら警告して続行し、結果の Message に残った旨を入れる。包含関係テストを同一・子孫・
+      配置先が元の子孫の3構成にしてメッセージで判定、配置失敗テストは locked.txt に由来する失敗かを判定する。
+      README と DESIGN.md の保証範囲の記述、通常ファイルの Skipped、ジャンクション置換時のリンク先保持、包含判定の既知の制約を追記。
+      復元失敗・退避削除失敗の経路は排他ロックで再現できず未検証（BL-017 の観点に追記）
+    変更ファイル:
+      - scripts/install.ps1
+      - tests/NvmPackageSync.Tests.ps1
+      - README.md
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/BACKLOG.md
+      - docs/records/managed/EXECUTE.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート（構文検査、Invoke-Pester -Path tests -EnableExit、markdownlint-cli2、
+      validate-records.py、scan-secrets.py）。脆弱性チェックは対象外
+    検証結果: >-
+      成功 - 構文検査エラー0、Pester 98件中98件成功、markdownlint・validate-records・scan-secrets 合格。
+      実環境の Modules に NvmPackageSync が作られていないことを Pester の前後で確認
+    関連ID:
+      - BL-019
+- date: 2026-12-13 14:30
+  summary: install.ps1・uninstall.ps1 のレビュー指摘を修正
+  details:
+    変更内容: >-
+      -ModulesRoot を最初に絶対パス化（GetUnresolvedProviderPathFromPSPath）して以降はそれだけを使うようにした。
+      install.ps1 の -Force は実ディレクトリに NvmPackageSync.psd1 が無ければ Skipped とし、置き換えは旧版を退避してから配置して
+      成功後に退避を削除（失敗時は戻す）。配置先とモジュールの元が同一・包含関係ならエラー。相対パス・-Force -WhatIf・
+      ジャンクションの置き換え・失敗時の旧版保持・包含関係・uninstall の -WhatIf とリンク先サブディレクトリ保持のテストを追加。
+      README と DESIGN.md R-06 を実装に合わせて修正。BL-017 の確認観点へ既定の配置先の解決を追記
+    変更ファイル:
+      - scripts/install.ps1
+      - scripts/uninstall.ps1
+      - tests/NvmPackageSync.Tests.ps1
+      - README.md
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/BACKLOG.md
+      - docs/records/managed/EXECUTE.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート（構文検査、Invoke-Pester -Path tests -EnableExit、markdownlint-cli2、
+      validate-records.py、scan-secrets.py）。脆弱性チェックは対象外
+    検証結果: >-
+      成功 - 構文検査 6 ファイルでエラー0、Pester 98件中98件成功、markdownlint・validate-records・scan-secrets 合格。
+      実環境の Modules は触っていない
+    関連ID:
+      - BL-018
+- date: 2026-12-13 13:30
+  summary: scripts\uninstall.ps1 を追加し、README と DESIGN.md を更新
+  details:
+    変更内容: >-
+      scripts\uninstall.ps1（SupportsShouldProcess、-ModulesRoot）を追加。ジャンクションはリンクだけを削除、実ディレクトリは
+      NvmPackageSync.psd1 を含む場合だけ削除し、無ければ NotFound、含まなければ Skipped。README の導入手順を install.ps1 推奨へ
+      改め、Import-Module と $PROFILE 追記は代替手段として残した。DESIGN.md へ R-06 を追加。一時ディレクトリでのテストを追加
+    変更ファイル:
+      - scripts/uninstall.ps1
+      - tests/NvmPackageSync.Tests.ps1
+      - README.md
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+      - docs/records/managed/BACKLOG.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート（構文検査、Invoke-Pester -Path tests -EnableExit、markdownlint-cli2、
+      validate-records.py、scan-secrets.py）。脆弱性チェックは対象外
+    検証結果: >-
+      成功 - 構文検査 6 ファイルでエラー0、Pester 89件中89件成功、markdownlint・validate-records・scan-secrets 合格。
+      実環境の Modules は触っていない（実機での確認は BL-017）
+    関連ID:
+      - BL-016
+- date: 2026-12-13 13:00
+  summary: scripts\install.ps1 を追加（モジュールを利用者単位の Modules 配下へ配置）
+  details:
+    変更内容: >-
+      scripts\install.ps1（SupportsShouldProcess）を追加。既定は WindowsPowerShell\Modules（pwsh がある、または
+      PowerShell\Modules が既にあるときは PowerShell\Modules も）の NvmPackageSync へのジャンクション、-Copy でコピー。
+      既存は Skipped にして警告し、-Force で置き換える（ジャンクションはリンクだけを削除）。-ModulesRoot と -SourcePath で
+      差し替え可能。構文検査の対象へ scripts 配下を追加（コマンド行は変更なし）。一時ディレクトリでのテストを追加
+    変更ファイル:
+      - scripts/install.ps1
+      - scripts/check-powershell-syntax.ps1
+      - tests/NvmPackageSync.Tests.ps1
+      - docs/records/managed/EXECUTE.md
+      - docs/records/managed/BACKLOG.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート（構文検査、Invoke-Pester -Path tests -EnableExit、markdownlint-cli2、
+      validate-records.py、scan-secrets.py）。脆弱性チェックは対象外
+    検証結果: >-
+      成功 - 構文検査 5 ファイルでエラー0、Pester 84件中84件成功、markdownlint・validate-records・scan-secrets 合格。
+      実環境の Modules は触っていない（実機での確認は BL-017）
+    関連ID:
+      - BL-015
 - date: 2026-12-13 11:30
   summary: BL-010〜012 のレビュー指摘を修正
   details:
