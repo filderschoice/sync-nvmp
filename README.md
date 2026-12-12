@@ -4,12 +4,33 @@ nvm-windows で `nvm install` により別バージョンの Node.js を入れ�
 グローバル npm パッケージを新しいバージョンへ同期する PowerShell モジュールです。
 
 - 対象: Windows PowerShell 5.1 互換、nvm-windows
-- 実機の nvm-windows での動作確認は未実施です（人手検証として BACKLOG の BL-008 で管理）。
+- 実機の nvm-windows での動作確認は未実施です（人手検証として BACKLOG の BL-008・BL-013・BL-017 で管理）。
   単体テストは nvm と npm をモックしています。
 
 ## 導入
 
-リポジトリを取得し、モジュールを読み込みます。
+### 推奨: install.ps1 で自動読み込みにする
+
+リポジトリを取得し、`scripts\install.ps1` を実行します。モジュールが利用者単位の Modules ディレクトリへ配置され、
+以後は `Import-Module` なしで `nvmsync` を打つだけで自動的に読み込まれます（新しいセッションから有効）。
+管理者権限は不要です。
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File <リポジトリのパス>\scripts\install.ps1
+```
+
+- 配置先は `Documents\WindowsPowerShell\Modules\NvmPackageSync`（`pwsh` がある環境、または
+  `Documents\PowerShell\Modules` が既にある環境では `Documents\PowerShell\Modules\NvmPackageSync` も）です。
+- 既定はリポジトリの `src\NvmPackageSync` へのジャンクションで、`git pull` による更新がそのまま反映されます。
+  リポジトリを移動・削除するとリンクが切れます。独立したコピーにするには `-Copy` を付けます（更新は再実行が必要）。
+- 既にインストールされている場合は上書きせず警告します。置き換えるには `-Force` を付けます。
+- `-WhatIf` を付けると何も変更せず、配置の予定だけを表示します。
+- 取り除くには `scripts\uninstall.ps1`（`-WhatIf` 対応）を実行します。ジャンクションはリンクだけを削除し、
+  リポジトリ側のファイルは消えません。
+
+### 代替: 手動で読み込む
+
+自動読み込みにせず、必要なセッションだけで読み込む場合は次のとおりです。
 
 ```powershell
 Import-Module <リポジトリのパス>\src\NvmPackageSync\NvmPackageSync.psd1

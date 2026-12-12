@@ -919,3 +919,50 @@ Describe 'install.ps1' {
         $out | Should Be 'nvmsync'
     }
 }
+
+Describe 'uninstall.ps1' {
+    $install = (Resolve-Path (Join-Path $PSScriptRoot '..\scripts\install.ps1')).Path
+    $uninstall = (Resolve-Path (Join-Path $PSScriptRoot '..\scripts\uninstall.ps1')).Path
+
+    It 'ジャンクションはリンクだけを削除し、リンク先は残る' {
+        $m = Join-Path $TestDrive 'u1'
+        $src = Join-Path $TestDrive 'u1src'
+        New-Item -ItemType Directory -Path $src -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $src 'NvmPackageSync.psd1') -Value '@{}'
+        & $install -ModulesRoot $m -SourcePath $src | Out-Null
+        $r = @(& $uninstall -ModulesRoot $m)
+        $r[0].Status | Should Be 'Removed'
+        Test-Path (Join-Path $m 'NvmPackageSync') | Should Be $false
+        Test-Path (Join-Path $src 'NvmPackageSync.psd1') | Should Be $true
+    }
+    It 'コピーは削除する' {
+        $m = Join-Path $TestDrive 'u2'
+        & $install -ModulesRoot $m -Copy | Out-Null
+        $r = @(& $uninstall -ModulesRoot $m)
+        $r[0].Status | Should Be 'Removed'
+        Test-Path (Join-Path $m 'NvmPackageSync') | Should Be $false
+    }
+    It '無ければ NotFound で何も変更せず、他のモジュールは残す' {
+        $m = Join-Path $TestDrive 'u3'
+        New-Item -ItemType Directory -Path (Join-Path $m 'Other') -Force | Out-Null
+        $r = @(& $uninstall -ModulesRoot $m)
+        $r[0].Status | Should Be 'NotFound'
+        Test-Path (Join-Path $m 'Other') | Should Be $true
+    }
+    It 'psd1 の無い実ディレクトリは削除せず Skipped にする' {
+        $m = Join-Path $TestDrive 'u4'
+        $d = Join-Path $m 'NvmPackageSync'
+        New-Item -ItemType Directory -Path $d -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $d 'keep.txt') -Value 'x'
+        $r = @(& $uninstall -ModulesRoot $m -WarningAction SilentlyContinue)
+        $r[0].Status | Should Be 'Skipped'
+        Test-Path (Join-Path $d 'keep.txt') | Should Be $true
+    }
+    It '-WhatIf では削除しない' {
+        $m = Join-Path $TestDrive 'u5'
+        & $install -ModulesRoot $m -Copy | Out-Null
+        $r = @(& $uninstall -ModulesRoot $m -WhatIf)
+        $r[0].Status | Should Be 'WhatIf'
+        Test-Path (Join-Path $m 'NvmPackageSync\NvmPackageSync.psd1') | Should Be $true
+    }
+}

@@ -6,6 +6,29 @@
 <!-- COPILOT_RECORDS:BEGIN -->
 
 ```yaml
+- date: 2026-12-13 13:30
+  summary: scripts\uninstall.ps1 を追加し、README と DESIGN.md を更新
+  details:
+    変更内容: >-
+      scripts\uninstall.ps1（SupportsShouldProcess、-ModulesRoot）を追加。ジャンクションはリンクだけを削除、実ディレクトリは
+      NvmPackageSync.psd1 を含む場合だけ削除し、無ければ NotFound、含まなければ Skipped。README の導入手順を install.ps1 推奨へ
+      改め、Import-Module と $PROFILE 追記は代替手段として残した。DESIGN.md へ R-06 を追加。一時ディレクトリでのテストを追加
+    変更ファイル:
+      - scripts/uninstall.ps1
+      - tests/NvmPackageSync.Tests.ps1
+      - README.md
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+      - docs/records/managed/BACKLOG.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート（構文検査、Invoke-Pester -Path tests -EnableExit、markdownlint-cli2、
+      validate-records.py、scan-secrets.py）。脆弱性チェックは対象外
+    検証結果: >-
+      成功 - 構文検査 6 ファイルでエラー0、Pester 89件中89件成功、markdownlint・validate-records・scan-secrets 合格。
+      実環境の Modules は触っていない（実機での確認は BL-017）
+    関連ID:
+      - BL-016
 - date: 2026-12-13 13:00
   summary: scripts\install.ps1 を追加（モジュールを利用者単位の Modules 配下へ配置）
   details:

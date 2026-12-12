@@ -76,6 +76,19 @@
   成功時のみ `Sync-NvmPackage -From -To -Exclude -PreserveVersion -SkipNpmrc -SkipCorepack -SyncNpmVersion -WhatIf`
   を呼ぶ。`-WhatIf` では `nvm install` を実行せず、同期先が導入済みなら `-WhatIf` 付きで同期の予定を表示し、未導入なら同期の確認を省略する。
   `nvm use` は実行しない（nvm-windows では管理者権限と UAC を伴うため）。
+- R-06 インストール・アンインストール（実装済み BL-015・BL-016）: `scripts\install.ps1`（SupportsShouldProcess）は
+  モジュール（`src\NvmPackageSync`）を利用者単位の PSModulePath 配下へ配置し、`Import-Module` なしで `nvmsync` が自動読み込み
+  されるようにする。管理者権限は不要。配置先は `[Environment]::GetFolderPath('MyDocuments')` 配下の
+  `WindowsPowerShell\Modules\NvmPackageSync`（`pwsh` がある、または `PowerShell\Modules` が既にあるときは
+  `PowerShell\Modules\NvmPackageSync` も）。既定は `New-Item -ItemType Junction` によるリポジトリへのジャンクション、`-Copy` でコピー。
+  既存は上書きせず `Skipped`（警告）、`-Force` で置き換える（ジャンクションは `Directory.Delete(path, $false)` でリンクだけを削除し
+  リンク先を消さない）。`-WhatIf` では何も変更しない。`-ModulesRoot`（配置先を1か所へ差し替え。テスト用）と `-SourcePath`
+  （モジュールの元の差し替え。テスト用）を持つ。モジュールの元に `NvmPackageSync.psd1` が無ければエラー。結果は
+  `Path`・`Mode`・`Status`（`Installed`・`Replaced`・`Skipped`・`WhatIf`）・`Message` を出力する。
+  `scripts\uninstall.ps1`（SupportsShouldProcess、`-ModulesRoot`）は同じ配置先から取り除く。ジャンクションはリンクだけを削除し、
+  実ディレクトリは `NvmPackageSync.psd1` を含む場合だけ削除する（含まなければ `Skipped`）。無ければ `NotFound`、他のモジュールは触らない。
+  結果は `Path`・`Status`（`Removed`・`NotFound`・`Skipped`・`WhatIf`）・`Message`。モジュール本体（`src`）は変更しない。
+  実機の PSModulePath への配置の確認は人手検証（BL-017）。
 
 ## 設計方針
 
@@ -99,11 +112,12 @@
   実行は `Invoke-Pester -Path tests -EnableExit`。
 - 品質ゲートの PowerShell 向け定義は確定済み（CLAUDE.md の品質ゲート定義）。構文検査（`scripts/check-powershell-syntax.ps1`。
   対象ファイルが0件または構文エラーがあれば終了コード1）、Pester 3.4、脆弱性チェックは依存が無いため対象外。
-- 実機確認は人手検証（BL-008）。
+- 実機確認は人手検証（BL-008・BL-013・BL-017）。インストール関連のテストは `-ModulesRoot` で一時ディレクトリへ向け、
+  実環境の Modules や `$PROFILE` を触らない。
 
 ## エージェント実装指示
 
-- 初回実装時: 構成、セットアップ（`Import-Module .\src\NvmPackageSync\NvmPackageSync.psd1`）、テスト実行手順を示す。
+- 初回実装時: 構成、セットアップ（`scripts\install.ps1`、または `Import-Module .\src\NvmPackageSync\NvmPackageSync.psd1`）、テスト実行手順を示す。
 - 追加実装時: 変更ファイル一覧、追加テスト、互換性影響を示し、未記載の要件は既存仕様を維持する。
 - トレーサビリティ: 要件 R-xx を BACKLOG の id と対応させ、実装済みの項目だけを「実装済み」と書く。
 

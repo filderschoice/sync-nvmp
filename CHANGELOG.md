@@ -4,6 +4,8 @@
 
 ## 2026-12-13
 
+- scripts\uninstall.ps1 を追加し、README の導入手順を install.ps1 推奨へ改めた（Import-Module・$PROFILE 追記は代替手段として残す）。
+  DESIGN.md へ R-06 を追加した（BL-016）。
 - scripts\install.ps1 を追加した（利用者単位の Modules 配下へジャンクションまたはコピーで配置、-Force・-WhatIf 対応）。
   構文検査の対象へ scripts 配下を加えた（BL-015）。
 - モジュールの読み込みを毎回行わずに済むよう、利用者単位の Modules 配下へ配置する install.ps1・uninstall.ps1 を
