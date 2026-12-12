@@ -4,6 +4,8 @@
 
 ## 2026-12-13
 
+- scripts\install.ps1 を追加した（利用者単位の Modules 配下へジャンクションまたはコピーで配置、-Force・-WhatIf 対応）。
+  構文検査の対象へ scripts 配下を加えた（BL-015）。
 - モジュールの読み込みを毎回行わずに済むよう、利用者単位の Modules 配下へ配置する install.ps1・uninstall.ps1 を
   BACKLOG へ起票した（BL-015・BL-016）。実機での確認（BL-017）は人手検証とした。
 - レビュー指摘を修正した。npmrc のコピーを上書きしない API に変更、npm バージョン検証の末尾改行の拒否、

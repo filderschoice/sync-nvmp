@@ -835,3 +835,87 @@ Describe 'npm 自体のバージョン追従' {
         }
     }
 }
+
+Describe '構文検査スクリプト（scripts 配下）' {
+    It 'scripts 配下の構文エラーも検出する' {
+        $script = (Resolve-Path (Join-Path $PSScriptRoot '..\scripts\check-powershell-syntax.ps1')).Path
+        $r = Join-Path $TestDrive 'scriptsbad'
+        New-Item -ItemType Directory -Path (Join-Path $r 'scripts') -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $r 'scripts\bad.ps1') -Value 'function { (' -Encoding UTF8
+        & powershell -NoProfile -ExecutionPolicy Bypass -File $script -Root $r | Out-Null
+        $LASTEXITCODE | Should Be 1
+    }
+}
+
+Describe 'install.ps1' {
+    $script = (Resolve-Path (Join-Path $PSScriptRoot '..\scripts\install.ps1')).Path
+    $repoSrc = (Resolve-Path (Join-Path $PSScriptRoot '..\src\NvmPackageSync')).Path
+    function IsJunction($p) { [bool]((Get-Item -LiteralPath $p -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) }
+
+    It '既定はジャンクションで配置し、リンク先のモジュールが見える' {
+        $m = Join-Path $TestDrive 'm1'
+        $r = @(& $script -ModulesRoot $m)
+        $r.Count | Should Be 1
+        $r[0].Status | Should Be 'Installed'
+        $r[0].Mode | Should Be 'Junction'
+        IsJunction (Join-Path $m 'NvmPackageSync') | Should Be $true
+        Test-Path (Join-Path $m 'NvmPackageSync\NvmPackageSync.psd1') | Should Be $true
+    }
+    It '-Copy はコピーで配置する（ジャンクションではない）' {
+        $m = Join-Path $TestDrive 'm2'
+        $r = @(& $script -ModulesRoot $m -Copy)
+        $r[0].Mode | Should Be 'Copy'
+        $r[0].Status | Should Be 'Installed'
+        IsJunction (Join-Path $m 'NvmPackageSync') | Should Be $false
+        Test-Path (Join-Path $m 'NvmPackageSync\NvmPackageSync.psm1') | Should Be $true
+    }
+    It '既存は上書きせず Skipped にして警告する' {
+        $m = Join-Path $TestDrive 'm3'
+        $d = Join-Path $m 'NvmPackageSync'
+        New-Item -ItemType Directory -Path $d -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $d 'marker.txt') -Value 'x'
+        $r = @(& $script -ModulesRoot $m -WarningAction SilentlyContinue)
+        $r[0].Status | Should Be 'Skipped'
+        Test-Path (Join-Path $d 'marker.txt') | Should Be $true
+        IsJunction $d | Should Be $false
+    }
+    It '-Force で既存（実ディレクトリ）を置き換える' {
+        $m = Join-Path $TestDrive 'm4'
+        $d = Join-Path $m 'NvmPackageSync'
+        New-Item -ItemType Directory -Path $d -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $d 'marker.txt') -Value 'x'
+        $r = @(& $script -ModulesRoot $m -Force)
+        $r[0].Status | Should Be 'Replaced'
+        Test-Path (Join-Path $d 'marker.txt') | Should Be $false
+        IsJunction $d | Should Be $true
+    }
+    It '-Force で既存のジャンクションを置き換えてもリンク先は消えない' {
+        $m = Join-Path $TestDrive 'm5'
+        $target = Join-Path $TestDrive 'm5target'
+        New-Item -ItemType Directory -Path $target -Force | Out-Null
+        Copy-Item -Path (Join-Path $repoSrc '*') -Destination $target
+        New-Item -ItemType Directory -Path $m -Force | Out-Null
+        New-Item -ItemType Junction -Path (Join-Path $m 'NvmPackageSync') -Target $target | Out-Null
+        $r = @(& $script -ModulesRoot $m -Force -Copy)
+        $r[0].Status | Should Be 'Replaced'
+        Test-Path (Join-Path $target 'NvmPackageSync.psd1') | Should Be $true
+        IsJunction (Join-Path $m 'NvmPackageSync') | Should Be $false
+    }
+    It '-WhatIf では何も作らない' {
+        $m = Join-Path $TestDrive 'm6'
+        $r = @(& $script -ModulesRoot $m -WhatIf)
+        $r[0].Status | Should Be 'WhatIf'
+        Test-Path $m | Should Be $false
+    }
+    It 'モジュールの元が無ければエラーで、何も作らない' {
+        $m = Join-Path $TestDrive 'm7'
+        { & $script -ModulesRoot $m -SourcePath (Join-Path $TestDrive 'nosuch') } | Should Throw
+        Test-Path $m | Should Be $false
+    }
+    It '配置したモジュールは Import-Module でき nvmsync が使える' {
+        $m = Join-Path $TestDrive 'm8'
+        & $script -ModulesRoot $m -Copy | Out-Null
+        $out = & powershell -NoProfile -Command "Import-Module '$m\NvmPackageSync\NvmPackageSync.psd1'; (Get-Command nvmsync).Name"
+        $out | Should Be 'nvmsync'
+    }
+}

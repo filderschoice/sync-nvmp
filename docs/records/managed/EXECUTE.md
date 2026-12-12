@@ -6,6 +6,29 @@
 <!-- COPILOT_RECORDS:BEGIN -->
 
 ```yaml
+- date: 2026-12-13 13:00
+  summary: scripts\install.ps1 を追加（モジュールを利用者単位の Modules 配下へ配置）
+  details:
+    変更内容: >-
+      scripts\install.ps1（SupportsShouldProcess）を追加。既定は WindowsPowerShell\Modules（pwsh がある、または
+      PowerShell\Modules が既にあるときは PowerShell\Modules も）の NvmPackageSync へのジャンクション、-Copy でコピー。
+      既存は Skipped にして警告し、-Force で置き換える（ジャンクションはリンクだけを削除）。-ModulesRoot と -SourcePath で
+      差し替え可能。構文検査の対象へ scripts 配下を追加（コマンド行は変更なし）。一時ディレクトリでのテストを追加
+    変更ファイル:
+      - scripts/install.ps1
+      - scripts/check-powershell-syntax.ps1
+      - tests/NvmPackageSync.Tests.ps1
+      - docs/records/managed/EXECUTE.md
+      - docs/records/managed/BACKLOG.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート（構文検査、Invoke-Pester -Path tests -EnableExit、markdownlint-cli2、
+      validate-records.py、scan-secrets.py）。脆弱性チェックは対象外
+    検証結果: >-
+      成功 - 構文検査 5 ファイルでエラー0、Pester 84件中84件成功、markdownlint・validate-records・scan-secrets 合格。
+      実環境の Modules は触っていない（実機での確認は BL-017）
+    関連ID:
+      - BL-015
 - date: 2026-12-13 11:30
   summary: BL-010〜012 のレビュー指摘を修正
   details:
