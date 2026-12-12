@@ -689,3 +689,134 @@ Describe 'corepack enable の再適用' {
         }
     }
 }
+
+Describe 'npm 自体のバージョン追従' {
+    function New-NpmVerRoot($name, $oldJson, $newJson) {
+        $r = Join-Path $TestDrive $name
+        foreach ($v in @('18.0.0', '20.0.0')) { New-Item -ItemType Directory -Path (Join-Path $r "v$v\node_modules\npm") -Force | Out-Null }
+        if ($oldJson) { Set-Content -LiteralPath (Join-Path $r 'v18.0.0\node_modules\npm\package.json') -Value $oldJson -Encoding UTF8 }
+        if ($newJson) { Set-Content -LiteralPath (Join-Path $r 'v20.0.0\node_modules\npm\package.json') -Value $newJson -Encoding UTF8 }
+        $r
+    }
+    $old = '{"name":"npm","version":"9.8.1"}'
+    $new = '{"name":"npm","version":"10.2.4"}'
+    $global:NpmVerRoots = @{
+        diff    = New-NpmVerRoot 'nv-diff' $old $new
+        pre     = New-NpmVerRoot 'nv-pre' '{"name":"npm","version":"9.8.1-beta.1"}' $new
+        same    = New-NpmVerRoot 'nv-same' $old $old
+        off     = New-NpmVerRoot 'nv-off' $old $new
+        whatif  = New-NpmVerRoot 'nv-whatif' $old $new
+        fail    = New-NpmVerRoot 'nv-fail' $old $new
+        throws  = New-NpmVerRoot 'nv-throws' $old $new
+        missing = New-NpmVerRoot 'nv-missing' $null $new
+        bad     = New-NpmVerRoot 'nv-bad' '{"name":"npm","version":"9.8.1 --foo"}' $new
+        relay   = New-NpmVerRoot 'nv-relay' $old $new
+    }
+
+    Context '旧版と異なる' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-NpmExe { [pscustomobject]@{ ExitCode = 0; Output = @() } }
+            $global:NvOut = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:NpmVerRoots.diff -SyncNpmVersion 6>$null)
+        }
+        It '新版へ install -g npm@<旧バージョン> を引数配列で実行し Installed' {
+            $o = $global:NvOut | Where-Object Kind -eq 'NpmVersion'
+            $o.Status | Should Be 'Installed'
+            $o.Name | Should Be 'npm'
+            $o.Version | Should Be '9.8.1'
+            InModuleScope NvmPackageSync {
+                Assert-MockCalled Invoke-NpmExe -Times 1 -Exactly -ParameterFilter {
+                    $NodeHome -eq (Join-Path $global:NpmVerRoots.diff 'v20.0.0') -and ($Arguments -join '|') -eq 'install|-g|npm@9.8.1'
+                }
+            }
+        }
+    }
+    Context 'プレリリース接尾辞' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-NpmExe { [pscustomobject]@{ ExitCode = 0; Output = @() } }
+            Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:NpmVerRoots.pre -SyncNpmVersion 6>$null | Out-Null
+        }
+        It '接尾辞つきのバージョンも指定できる' {
+            InModuleScope NvmPackageSync {
+                Assert-MockCalled Invoke-NpmExe -Times 1 -Exactly -ParameterFilter { $Arguments[2] -eq 'npm@9.8.1-beta.1' }
+            }
+        }
+    }
+    Context '同一バージョン' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-NpmExe { throw '呼ばれてはならない' }
+            $global:NvOut = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:NpmVerRoots.same -SyncNpmVersion 6>$null)
+        }
+        It 'Skipped で npm を呼ばない' {
+            ($global:NvOut | Where-Object Kind -eq 'NpmVersion').Status | Should Be 'Skipped'
+            InModuleScope NvmPackageSync { Assert-MockCalled Invoke-NpmExe -Times 0 -Exactly }
+        }
+    }
+    Context 'スイッチ未指定' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-NpmExe { throw '呼ばれてはならない' }
+            $global:NvOut = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:NpmVerRoots.off 6>$null)
+        }
+        It '結果を出さず npm を呼ばない' {
+            @($global:NvOut | Where-Object Kind -eq 'NpmVersion').Count | Should Be 0
+            InModuleScope NvmPackageSync { Assert-MockCalled Invoke-NpmExe -Times 0 -Exactly }
+        }
+    }
+    Context '-WhatIf' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-NpmExe { throw '呼ばれてはならない' }
+            $global:NvOut = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:NpmVerRoots.whatif -SyncNpmVersion -WhatIf 6>$null)
+        }
+        It 'Status WhatIf で npm を呼ばない' {
+            ($global:NvOut | Where-Object Kind -eq 'NpmVersion').Status | Should Be 'WhatIf'
+            InModuleScope NvmPackageSync { Assert-MockCalled Invoke-NpmExe -Times 0 -Exactly }
+        }
+    }
+    Context '失敗' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-NpmExe { [pscustomobject]@{ ExitCode = 1; Output = @('boom') } }
+            $global:NvOut = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:NpmVerRoots.fail -SyncNpmVersion -ErrorAction SilentlyContinue -ErrorVariable errs 6>$null)
+            $global:NvErrs = @($errs)
+            Mock Invoke-NpmExe { throw '起動失敗' }
+            $global:NvOut2 = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:NpmVerRoots.throws -SyncNpmVersion -ErrorAction SilentlyContinue 6>$null)
+        }
+        It '非0終了は Failed（終了コード）で設定の失敗を Write-Error する' {
+            $o = $global:NvOut | Where-Object Kind -eq 'NpmVersion'
+            $o.Status | Should Be 'Failed'
+            $o.Message | Should Match '終了コード 1'
+            @($global:NvErrs | Where-Object { "$_" -match '1 件の設定の同期に失敗' }).Count | Should Be 1
+        }
+        It '例外は Failed と理由' {
+            $o = $global:NvOut2 | Where-Object Kind -eq 'NpmVersion'
+            $o.Status | Should Be 'Failed'
+            $o.Message | Should Match '起動失敗'
+        }
+    }
+    Context '旧版の version が読めない・不正' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-NpmExe { throw '呼ばれてはならない' }
+            $global:NvOut = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:NpmVerRoots.missing -SyncNpmVersion -ErrorAction SilentlyContinue 6>$null)
+            $global:NvOut2 = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:NpmVerRoots.bad -SyncNpmVersion -ErrorAction SilentlyContinue 6>$null)
+        }
+        It 'package.json が無ければ Failed' {
+            ($global:NvOut | Where-Object Kind -eq 'NpmVersion').Status | Should Be 'Failed'
+        }
+        It '形式不正なら Failed で npm を呼ばない' {
+            ($global:NvOut2 | Where-Object Kind -eq 'NpmVersion').Status | Should Be 'Failed'
+            InModuleScope NvmPackageSync { Assert-MockCalled Invoke-NpmExe -Times 0 -Exactly }
+        }
+    }
+    Context 'Invoke-NvmSync からの中継' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-NvmExe { [pscustomobject]@{ ExitCode = 0; Output = @() } }
+            Mock Sync-NvmPackage { }
+            Invoke-NvmSync install 20.0.0 -From 18.0.0 -Root $global:NpmVerRoots.relay -SyncNpmVersion
+            Invoke-NvmSync install 20.0.0 -From 18.0.0 -Root $global:NpmVerRoots.relay
+        }
+        It '-SyncNpmVersion を引き渡す（未指定なら渡さない）' {
+            InModuleScope NvmPackageSync {
+                Assert-MockCalled Sync-NvmPackage -Times 1 -Exactly -ParameterFilter { $SyncNpmVersion }
+                Assert-MockCalled Sync-NvmPackage -Times 1 -Exactly -ParameterFilter { -not $SyncNpmVersion }
+            }
+        }
+    }
+}

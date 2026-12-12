@@ -98,6 +98,22 @@ nvmsync install 20.11.0 -SkipCorepack
 - `-WhatIf` では実行せず `WhatIf` を返します。非0終了・起動の例外は `Failed`（理由つき）です。
 - `-SkipCorepack` で無効化します。
 
+### npm 自体のバージョン追従（オプション）
+
+`-SyncNpmVersion` を指定したときだけ、同期元の npm のバージョン（`node_modules\npm\package.json` の `version`）を読み、
+同期先の npm と異なれば同期先へ `npm install -g npm@<同期元のバージョン>` を実行します（`Kind` は `NpmVersion`、`Name` は `npm`）。
+既定は無効です。パッケージの同期・npmrc・corepack の処理の後に実行します。
+
+```powershell
+Sync-NvmPackage -From 18.19.0 -To 20.11.0 -SyncNpmVersion
+nvmsync install 20.11.0 -SyncNpmVersion
+```
+
+- 同じバージョンなら `Skipped`、`-WhatIf` では実行せず `WhatIf` を返します。
+- 非0終了・起動の例外・同期元の version が読めない・形式不正のときは `Failed`（理由つき）です。
+- 同期元の npm が同期先に同梱のものより古い場合も、指定どおり入れます。
+- npm レジストリへの接続は、パッケージの `npm install -g` と同じです。
+
 ### Get-NvmGlobalPackage
 
 指定バージョンのグローバルパッケージを、`node_modules` の走査で一覧します（npm は起動しません）。

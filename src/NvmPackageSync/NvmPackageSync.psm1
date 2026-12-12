@@ -169,6 +169,8 @@ function Sync-NvmPackage {
         続けて corepack enable を再適用する。同期元の直下に yarn.cmd・pnpm.cmd があり、同名のグローバルパッケージが
         同期元の node_modules に無い（npm で入れたものではない）ものを corepack 由来とみなし、同期先の corepack で
         検出した名前だけを有効化する（Kind は Corepack）。同期先に corepack が無ければ Skipped。-SkipCorepack で行わない。
+        -SyncNpmVersion 指定時のみ、同期元の npm のバージョンを読み、同期先と異なれば同期先の npm へ
+        install -g npm@<同期元のバージョン> を実行する（Kind は NpmVersion。最後に実行する）。
     #>
     [CmdletBinding(SupportsShouldProcess)]
     param(
@@ -178,6 +180,7 @@ function Sync-NvmPackage {
         [switch]$PreserveVersion,
         [switch]$SkipNpmrc,
         [switch]$SkipCorepack,
+        [switch]$SyncNpmVersion,
         [string]$Root
     )
 
@@ -287,6 +290,47 @@ function Sync-NvmPackage {
         }
     }
 
+    if ($SyncNpmVersion) {
+        $readNpmVersion = {
+            param($versionDir)
+            $json = Join-Path $versionDir 'node_modules\npm\package.json'
+            if (-not (Test-Path -LiteralPath $json -PathType Leaf)) { return $null }
+            try {
+                $pkg = Get-Content -LiteralPath $json -Raw -Encoding UTF8 | ConvertFrom-Json
+                if ($pkg.PSObject.Properties.Name -contains 'version') { return [string]$pkg.version }
+            } catch { }
+            $null
+        }
+        $oldNpm = & $readNpmVersion (Join-Path $Root "v$fromVer")
+        $newNpm = & $readNpmVersion $nodeHome
+        $status = $null
+        $message = ''
+        $shown = if ($oldNpm) { $oldNpm } else { '' }
+        if (-not $oldNpm) {
+            $status = 'Failed'; $message = "同期元の npm のバージョンを読めません（node_modules\npm\package.json）"
+        } elseif ($oldNpm -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
+            $status = 'Failed'; $message = '同期元の npm のバージョンの形式が不正です'; $shown = ''
+        } elseif ($oldNpm -eq $newNpm) {
+            $status = 'Skipped'; $message = "同期先の npm は既に $oldNpm です"
+        } else {
+            $spec = "npm@$oldNpm"
+            if ($PSCmdlet.ShouldProcess("v$toVer", "npm install -g $spec")) {
+                try {
+                    $r = Invoke-NpmExe -NodeHome $nodeHome -Arguments @('install', '-g', $spec)
+                    if ($r.ExitCode -eq 0) { $status = 'Installed'; $message = $spec }
+                    else { $status = 'Failed'; $message = "終了コード $($r.ExitCode)" }
+                } catch {
+                    $status = 'Failed'; $message = $_.Exception.Message
+                }
+            } else {
+                $status = 'WhatIf'; $message = "npm install -g $spec"
+            }
+        }
+        $obj = New-NvmSyncResult -Kind 'NpmVersion' -Name 'npm' -Version $shown -Status $status -Message $message
+        $results.Add($obj)
+        $obj
+    }
+
     $count = { param($st) @($results | Where-Object { $_.Status -eq $st }).Count }
     $failed = & $count 'Failed'
     $pkgFailed = @($results | Where-Object { $_.Status -eq 'Failed' -and $_.Kind -eq 'Package' }).Count
@@ -314,6 +358,7 @@ function Invoke-NvmSync {
         [switch]$PreserveVersion,
         [switch]$SkipNpmrc,
         [switch]$SkipCorepack,
+        [switch]$SyncNpmVersion,
         [string]$Root
     )
 
@@ -340,7 +385,7 @@ function Invoke-NvmSync {
         return
     }
 
-    Sync-NvmPackage -From $fromVer -To $toVer -Exclude $Exclude -PreserveVersion:$PreserveVersion -SkipNpmrc:$SkipNpmrc -SkipCorepack:$SkipCorepack -Root $Root -WhatIf:$WhatIfPreference
+    Sync-NvmPackage -From $fromVer -To $toVer -Exclude $Exclude -PreserveVersion:$PreserveVersion -SkipNpmrc:$SkipNpmrc -SkipCorepack:$SkipCorepack -SyncNpmVersion:$SyncNpmVersion -Root $Root -WhatIf:$WhatIfPreference
 }
 
 Set-Alias -Name nvmsync -Value Invoke-NvmSync
