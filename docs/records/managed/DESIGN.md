@@ -22,10 +22,12 @@
 
 - R-01 nvm ルートの解決（実装済み）: `Get-NvmRoot` は環境変数 `NVM_HOME` を優先し（末尾の区切りは除去）、
   無ければ `nvm root` の出力を解析する（`Current Root: <path>` 形式またはパスのみの行）。解析不能・非0終了はエラー。
-- R-02 外部コマンドの集約（実装済み）: `Invoke-NvmExe -Arguments` と `Invoke-NpmExe -NodeHome -Arguments` が
-  外部プロセス起動の唯一の入口で、戻り値は `[pscustomobject]@{ ExitCode; Output }`。`Invoke-NpmExe` は
+- R-02 外部コマンドの集約（実装済み BL-011）: `Invoke-NvmExe -Arguments`・`Invoke-NpmExe -NodeHome -Arguments`・
+  `Invoke-CorepackExe -NodeHome -Arguments` が外部プロセス起動の唯一の入口で、
+  戻り値は `[pscustomobject]@{ ExitCode; Output }`。`Invoke-NpmExe` は
   `<NodeHome>\node.exe` と `<NodeHome>\node_modules\npm\bin\npm-cli.js` を直接起動し、`nvm use` を要さない。
-  両関数は内部関数（非公開）で、テストは `InModuleScope` 内で `Mock` する。呼び出し元が
+  `Invoke-CorepackExe` は同じ形で `<NodeHome>\node_modules\corepack\dist\corepack.js` を起動する（無ければ例外）。
+  3関数は内部関数（非公開）で、テストは `InModuleScope` 内で `Mock` する。呼び出し元が
   `$ErrorActionPreference = 'Stop'` でも native の stderr で終了エラー化しないよう、関数内で `Continue` にして終了コードで判定する
   （`Invoke-NvmExe` は偽の nvm.cmd でテスト済み。`Invoke-NpmExe` は同じ実装だが実プロセス起動は未検証）。
 - R-03 一覧取得（実装済み）: `Get-NvmGlobalPackage -Version <ver> [-Root]` は `v<ver>\node_modules` を走査し、
@@ -34,9 +36,11 @@
   `IsLink = $true` で返し同期対象にしない。バージョンは先頭の `v` 付きでも可。未インストールのバージョンはエラー、
   node_modules が無ければ空。バージョン文字列は内部関数 `ConvertTo-NvmVersion` で `x.y.z`（先頭の `v` は可）に限り、
   パス組み立てへの逸脱を防ぐ（`Sync-NvmPackage`・`Invoke-NvmSync` の From・To も同じ検証）。
-- R-04 同期（実装済み BL-004・BL-005）: `Sync-NvmPackage -From -To [-Exclude] [-PreserveVersion] [-Root]`
+- R-04 同期（実装済み BL-004・BL-005・BL-010〜BL-012）:
+  `Sync-NvmPackage -From -To [-Exclude] [-PreserveVersion] [-SkipNpmrc] [-SkipCorepack] [-SyncNpmVersion] [-Root]`
   （SupportsShouldProcess）は、同期元の全パッケージを走査し、パッケージごとに結果オブジェクト
-  （`Name`・`Version`・`Status`・`Message`）をパイプラインへ出力する。`Status` は次のとおり。
+  （`Name`・`Version`・`Status`・`Message`・`Kind`）をパイプラインへ出力する。`Kind` は結果の種類で、パッケージは `Package`、
+  npmrc は `Npmrc`（結果オブジェクトは内部関数 `New-NvmSyncResult` で作る）。`Status` は次のとおり。
   `Excluded`（除外対象。既定 `npm` と `corepack`、`-Exclude` で追加。比較は大文字小文字を区別しない）、
   `Skipped`（リンク、または同期先に同名が導入済み）、`Installed`、`Failed`（npm の非0終了または起動の例外。
   `Message` に理由）、`WhatIf`（`-WhatIf` で npm を呼ばない場合）。
@@ -46,12 +50,31 @@
   最後に件数の要約（Installed・Skipped・Excluded・Failed・WhatIf）を `Write-Information`
   （`-InformationAction Continue` で表示）で出し、Failed が1件以上なら `Write-Error`（非終了）で知らせる。
   From と To が同じ、またはどちらかが未インストールならエラー（先頭の `v` は除去して比較）。
+  グローバル npmrc のコピー（BL-010）: パッケージの処理の後、同期元の `<nvmRoot>\v<ver>\etc\npmrc` があれば同期先の同じ位置へ
+  コピーする（`etc` が無ければ作る）。結果は `Kind = Npmrc`・`Name = npmrc` で、`Installed`（コピー）、`Skipped`（同期先に既存の
+  npmrc があり上書きしない）、`WhatIf`、`Failed`（コピーの例外。`Message` はパスを含む例外メッセージのみ）。同期元に無ければ結果を出さない。
+  `-SkipNpmrc` で無効化する。npmrc は認証情報を含み得るため、内容を読まず・表示せずにファイル単位でコピーする。
+  件数の要約は Kind を問わず `Status` で数える。`Failed` の `Write-Error` はパッケージの失敗（`N 件のパッケージの同期に失敗しました。`）と
+  パッケージ以外の失敗（`N 件の設定の同期に失敗しました。`）を別に出す。
+  corepack enable の再適用（BL-011）: npmrc の後に実行する。同期元の直下に `yarn.cmd`・`pnpm.cmd` があり、かつ同期元の
+  node_modules に同名のグローバルパッケージが無い（npm で入れたものではない）ものを corepack 由来とみなし、検出した名前だけを
+  `Invoke-CorepackExe` で `enable --install-directory <同期先ディレクトリ> <名前...>` として起動する（書き込み先を同期先に限り、
+  管理者権限を要さない）。結果は `Kind = Corepack`・`Name = corepack` で、`Installed`、`WhatIf`、`Skipped`（同期先に
+  corepack.js が無い。Node.js v25 以降は同梱されないため失敗にしない）、`Failed`（非0終了・例外）。シムが無ければ結果を出さない。
+  `-SkipCorepack` で無効化する。
+  npm 自体のバージョン追従（BL-012）: 既定は無効で、`-SyncNpmVersion` 指定時のみ最後に実行する（npm の入れ替えに失敗しても
+  同梱の npm によるパッケージ同期を先に終えるため）。同期元の `v<ver>\node_modules\npm\package.json` の `version` を読み、
+  同期先の npm と異なれば `Invoke-NpmExe` で `install -g npm@<同期元のバージョン>` を引数配列で実行する。結果は
+  `Kind = NpmVersion`・`Name = npm`・`Version = 同期元の npm のバージョン` で、`Installed`、`Skipped`（同一バージョン）、`WhatIf`、
+  `Failed`（非0終了・例外・同期元の version が読めない・形式不正）。バージョンは `x.y.z`（`-beta.1` などの接尾辞は可）に限って検証する。
+  同期元の npm が同期先に同梱のものより古くても指定どおり入れる（明示指定のときだけ動くため）。
 - R-05 ラッパー（実装済み BL-006）: `Invoke-NvmSync`（エイリアス `nvmsync`）は
-  `nvmsync install <ver> [-From <ver>] [-Exclude] [-PreserveVersion] [-Root] [-WhatIf]`。`<ver>` は `x.y.z` 形式
-  （先頭の `v` は可）に限る（同期先を特定するため。`lts` などはエラー）。同期元の既定は `nvm current` の出力から
+  `nvmsync install <ver> [-From <ver>] [-Exclude] [-PreserveVersion] [-SkipNpmrc] [-SkipCorepack] [-SyncNpmVersion]
+  [-Root] [-WhatIf]`。
+  `<ver>` は `x.y.z` 形式（先頭の `v` は可）に限る（同期先を特定するため。`lts` などはエラー）。同期元の既定は `nvm current` の出力から
   抽出したバージョンで、判定できなければ `-From` を求めてエラー。`nvm install <ver>` が非0なら例外を投げ同期しない。
-  成功時のみ `Sync-NvmPackage -From -To -Exclude -PreserveVersion -WhatIf` を呼ぶ。`-WhatIf` では
-  `nvm install` を実行せず、同期先が導入済みなら `-WhatIf` 付きで同期の予定を表示し、未導入なら同期の確認を省略する。
+  成功時のみ `Sync-NvmPackage -From -To -Exclude -PreserveVersion -SkipNpmrc -SkipCorepack -SyncNpmVersion -WhatIf`
+  を呼ぶ。`-WhatIf` では `nvm install` を実行せず、同期先が導入済みなら `-WhatIf` 付きで同期の予定を表示し、未導入なら同期の確認を省略する。
   `nvm use` は実行しない（nvm-windows では管理者権限と UAC を伴うため）。
 
 ## 設計方針

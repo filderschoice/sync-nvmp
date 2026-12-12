@@ -2,6 +2,18 @@
 
 このリポジトリの主要な変更は本ファイルに記録します。
 
+## 2026-12-13
+
+- レビュー指摘を修正した。npmrc のコピーを上書きしない API に変更、npm バージョン検証の末尾改行の拒否、
+  テストと README の補足を追加した（BL-014）。
+- npm 自体のバージョン追従をオプション（-SyncNpmVersion、既定は無効）で追加した（BL-012）。
+- corepack enable の再適用を追加した（旧版の yarn・pnpm のシムから検出、同期先の corepack を直接起動、-SkipCorepack で無効化）（BL-011）。
+- グローバル npmrc のコピーを追加した（旧版の etc\npmrc を新版へコピー、既存は上書きしない、-SkipNpmrc で無効化）。
+  結果オブジェクトへ Kind プロパティを追加した（BL-010）。
+- nvm の切り替えで追従しない設定の同期（グローバル npmrc のコピー、corepack enable の再適用、npm 自体のバージョン追従）を
+  BACKLOG へ起票した（BL-010〜BL-012）。実機での確認（BL-013）は人手検証とした。
+- .gitignore から、このリポジトリで使っていない `*.log` と `*.tmp` を外した。
+
 ## 2026-12-12
 
 - nvm-windows 向けグローバル npm パッケージ同期モジュール（NvmPackageSync）の作業を BACKLOG へ起票した

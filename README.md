@@ -63,8 +63,56 @@ Sync-NvmPackage -From 18.19.0 -To 20.11.0 -PreserveVersion
 - 同期先に同名が導入済みのパッケージと、`npm link` 由来のリンクは同期しません。
 - From と To が同じ、またはどちらかが未インストールの場合はエラーです。
 - パッケージごとに `Name`・`Version`・`Status`（`Installed` / `Skipped` / `Excluded` / `Failed` / `WhatIf`）・
-  `Message` を出力します。1件が失敗しても残りを処理し、件数の要約を表示します。
-  失敗が1件以上あるとエラーで知らせます。
+  `Message`・`Kind`（パッケージは `Package`）を出力します。1件が失敗しても残りを処理し、件数の要約を表示します。
+  失敗が1件以上あるとエラーで知らせます（設定の同期＝npmrc・corepack・npm 追従の失敗は別のエラーで知らせます）。
+
+### グローバル npmrc のコピー
+
+同期元に `<nvm のルート>\v<バージョン>\etc\npmrc`（グローバル npmrc）があれば、パッケージの同期の後に
+同期先の同じ位置へコピーします（`Kind` は `Npmrc`、`Name` は `npmrc`）。
+
+```powershell
+Sync-NvmPackage -From 18.19.0 -To 20.11.0 -SkipNpmrc
+nvmsync install 20.11.0 -SkipNpmrc
+```
+
+- 同期先に npmrc が既にあれば上書きせず `Skipped` にします。同期元に無ければ何も出力しません。
+- `-WhatIf` ではコピーせず `WhatIf` を返します。`-SkipNpmrc` でコピー自体を行いません。
+- npmrc には認証情報が含まれ得るため、内容は読まず・表示せずにファイル単位でコピーします。
+  コピーに失敗すると `Failed`（理由つき）になり、設定の同期の失敗としてエラーで知らせます。
+
+### corepack enable の再適用
+
+同期元の直下に `yarn.cmd`・`pnpm.cmd` があり、同名のグローバルパッケージが同期元の `node_modules` に無い
+（npm で入れたものではない）場合に corepack 由来とみなし、同期先の corepack で検出した名前だけを有効化します
+（`corepack enable --install-directory <同期先> yarn pnpm` 相当。`Kind` は `Corepack`、`Name` は `corepack`）。
+
+```powershell
+Sync-NvmPackage -From 18.19.0 -To 20.11.0 -SkipCorepack
+nvmsync install 20.11.0 -SkipCorepack
+```
+
+- 管理者権限は不要で、書き込み先は同期先のディレクトリに限ります（`nvm use` も不要）。
+- 同期元にシムが無ければ何も出力しません。同期先に corepack が同梱されていない場合（Node.js v25 以降）は
+  失敗ではなく `Skipped` です。
+- `-WhatIf` では実行せず `WhatIf` を返します。非0終了・起動の例外は `Failed`（理由つき）です。
+- `-SkipCorepack` で無効化します。
+
+### npm 自体のバージョン追従（オプション）
+
+`-SyncNpmVersion` を指定したときだけ、同期元の npm のバージョン（`node_modules\npm\package.json` の `version`）を読み、
+同期先の npm と異なれば同期先へ `npm install -g npm@<同期元のバージョン>` を実行します（`Kind` は `NpmVersion`、`Name` は `npm`）。
+既定は無効です。パッケージの同期・npmrc・corepack の処理の後に実行します。
+
+```powershell
+Sync-NvmPackage -From 18.19.0 -To 20.11.0 -SyncNpmVersion
+nvmsync install 20.11.0 -SyncNpmVersion
+```
+
+- 同じバージョンなら `Skipped`、`-WhatIf` では実行せず `WhatIf` を返します。
+- 非0終了・起動の例外・同期元の version が読めない・形式不正のときは `Failed`（理由つき）です。
+- 同期元の npm が同期先に同梱のものより古い場合も、指定どおり入れます。
+- npm レジストリへの接続は、パッケージの `npm install -g` と同じです。
 
 ### Get-NvmGlobalPackage
 

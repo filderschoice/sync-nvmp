@@ -11,7 +11,3 @@ TestResult.xml
 
 # Claude Code のローカル設定
 .claude/settings.local.json
-
-# ログ・一時ファイル
-*.log
-*.tmp

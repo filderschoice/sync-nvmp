@@ -6,6 +6,97 @@
 <!-- COPILOT_RECORDS:BEGIN -->
 
 ```yaml
+- date: 2026-12-13 11:30
+  summary: BL-010〜012 のレビュー指摘を修正
+  details:
+    変更内容: >-
+      npmrc のコピーを [System.IO.File]::Copy（上書きしない）へ変更し、競合で宛先が現れた場合は Skipped とした。
+      npm バージョン検証の正規表現の終端を \z にして末尾改行を拒否。New-NvmSyncResult の非公開、
+      -SyncNpmVersion 無指定で npm@ を呼ばないこと、末尾改行の拒否のテストを追加し、コピー失敗のテストを
+      宛先 etc がファイルの状態へ変更。README のエラー通知の記述を補足
+    変更ファイル:
+      - src/NvmPackageSync/NvmPackageSync.psm1
+      - tests/NvmPackageSync.Tests.ps1
+      - README.md
+      - docs/records/managed/EXECUTE.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート（構文検査、Invoke-Pester -Path tests -EnableExit、markdownlint-cli2、
+      validate-records.py、scan-secrets.py）。脆弱性チェックは対象外
+    検証結果: >-
+      成功 - 構文検査エラー0、Pester 75件中75件成功、markdownlint・validate-records・scan-secrets 合格
+    関連ID:
+      - BL-014
+- date: 2026-12-13 11:00
+  summary: npm 自体のバージョン追従（-SyncNpmVersion）を追加
+  details:
+    変更内容: >-
+      Sync-NvmPackage と Invoke-NvmSync にスイッチ -SyncNpmVersion（既定は無効）を追加。指定時のみ最後に、同期元の
+      node_modules\npm\package.json の version を読み、同期先と異なれば Invoke-NpmExe で install -g npm@<旧バージョン> を
+      引数配列で実行する。結果は Kind NpmVersion（Installed・Skipped・WhatIf・Failed）。バージョンは x.y.z（接尾辞可）に限って検証。
+      異なる・接尾辞・同一・未指定・-WhatIf・非0終了・例外・読めない・形式不正・中継をテスト
+    変更ファイル:
+      - src/NvmPackageSync/NvmPackageSync.psm1
+      - tests/NvmPackageSync.Tests.ps1
+      - README.md
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+      - docs/records/managed/BACKLOG.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート（構文検査、Invoke-Pester -Path tests -EnableExit、markdownlint-cli2、
+      validate-records.py、scan-secrets.py）。脆弱性チェックは対象外
+    検証結果: >-
+      成功 - 構文検査エラー0、Pester 73件中73件成功、markdownlint・validate-records・scan-secrets 合格
+    関連ID:
+      - BL-012
+- date: 2026-12-13 10:30
+  summary: corepack enable の再適用を追加
+  details:
+    変更内容: >-
+      内部関数 Invoke-CorepackExe（同期先の node.exe で corepack.js を直接起動）を追加。Sync-NvmPackage が npmrc の後に、
+      同期元直下の yarn.cmd・pnpm.cmd（npm で入れたものを除く）を検出し、検出した名前だけを enable --install-directory
+      <同期先> で有効化する。同期先に corepack.js が無ければ Skipped、-WhatIf は WhatIf、非0終了・例外は Failed。
+      -SkipCorepack を Sync-NvmPackage と Invoke-NvmSync に追加。シム検出・引数・Skipped・WhatIf・失敗・非公開をテスト
+    変更ファイル:
+      - src/NvmPackageSync/NvmPackageSync.psm1
+      - tests/NvmPackageSync.Tests.ps1
+      - README.md
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+      - docs/records/managed/BACKLOG.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート（構文検査、Invoke-Pester -Path tests -EnableExit、markdownlint-cli2、
+      validate-records.py、scan-secrets.py）。脆弱性チェックは対象外
+    検証結果: >-
+      成功 - 構文検査エラー0、Pester 63件中63件成功、markdownlint・validate-records・scan-secrets 合格。
+      Invoke-CorepackExe の実プロセス起動は未検証（BL-013 の実機確認で確認する）
+    関連ID:
+      - BL-011
+- date: 2026-12-13 10:00
+  summary: グローバル npmrc のコピーと結果オブジェクトの Kind を追加
+  details:
+    変更内容: >-
+      Sync-NvmPackage でパッケージの後に旧版の etc\npmrc を新版の同じ位置へコピーする処理を追加（既存は上書きせず
+      Skipped、-WhatIf は WhatIf、例外は Failed、旧版に無ければ結果なし）。-SkipNpmrc を Sync-NvmPackage と
+      Invoke-NvmSync に追加。結果オブジェクトへ Kind（Package・Npmrc）を追加し、内部関数 New-NvmSyncResult で生成する。
+      Failed の Write-Error をパッケージと設定で分けた。TestDrive と Mock でテストを追加
+    変更ファイル:
+      - src/NvmPackageSync/NvmPackageSync.psm1
+      - tests/NvmPackageSync.Tests.ps1
+      - README.md
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+      - docs/records/managed/BACKLOG.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート（構文検査、Invoke-Pester -Path tests -EnableExit、markdownlint-cli2、
+      validate-records.py、scan-secrets.py）。脆弱性チェックは対象外
+    検証結果: >-
+      成功 - 構文検査エラー0、Pester 50件中50件成功、markdownlint・validate-records・scan-secrets 合格
+    関連ID:
+      - BL-010
 - date: 2026-12-12 15:30
   summary: レビュー指摘の修正（入力検証・構文検査の堅牢化・native 呼び出しのエラー処理）
   details:
