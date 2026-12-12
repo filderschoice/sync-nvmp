@@ -6,6 +6,27 @@
 <!-- COPILOT_RECORDS:BEGIN -->
 
 ```yaml
+- date: 2026-12-13 11:30
+  summary: BL-010〜012 のレビュー指摘を修正
+  details:
+    変更内容: >-
+      npmrc のコピーを [System.IO.File]::Copy（上書きしない）へ変更し、競合で宛先が現れた場合は Skipped とした。
+      npm バージョン検証の正規表現の終端を \z にして末尾改行を拒否。New-NvmSyncResult の非公開、
+      -SyncNpmVersion 無指定で npm@ を呼ばないこと、末尾改行の拒否のテストを追加し、コピー失敗のテストを
+      宛先 etc がファイルの状態へ変更。README のエラー通知の記述を補足
+    変更ファイル:
+      - src/NvmPackageSync/NvmPackageSync.psm1
+      - tests/NvmPackageSync.Tests.ps1
+      - README.md
+      - docs/records/managed/EXECUTE.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート（構文検査、Invoke-Pester -Path tests -EnableExit、markdownlint-cli2、
+      validate-records.py、scan-secrets.py）。脆弱性チェックは対象外
+    検証結果: >-
+      成功 - 構文検査エラー0、Pester 75件中75件成功、markdownlint・validate-records・scan-secrets 合格
+    関連ID:
+      - BL-014
 - date: 2026-12-13 11:00
   summary: npm 自体のバージョン追従（-SyncNpmVersion）を追加
   details:

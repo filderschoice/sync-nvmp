@@ -64,7 +64,7 @@ Sync-NvmPackage -From 18.19.0 -To 20.11.0 -PreserveVersion
 - From と To が同じ、またはどちらかが未インストールの場合はエラーです。
 - パッケージごとに `Name`・`Version`・`Status`（`Installed` / `Skipped` / `Excluded` / `Failed` / `WhatIf`）・
   `Message`・`Kind`（パッケージは `Package`）を出力します。1件が失敗しても残りを処理し、件数の要約を表示します。
-  失敗が1件以上あるとエラーで知らせます。
+  失敗が1件以上あるとエラーで知らせます（設定の同期＝npmrc・corepack・npm 追従の失敗は別のエラーで知らせます）。
 
 ### グローバル npmrc のコピー
 

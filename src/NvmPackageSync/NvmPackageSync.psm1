@@ -245,10 +245,17 @@ function Sync-NvmPackage {
                     if (-not (Test-Path -LiteralPath $etcDir -PathType Container)) {
                         New-Item -ItemType Directory -Path $etcDir -Force -ErrorAction Stop | Out-Null
                     }
-                    Copy-Item -LiteralPath $npmrcFrom -Destination $npmrcTo -ErrorAction Stop
+                    # 上書きしない API でコピーする（存在確認との競合や、宛先がリンクの場合の書き換えを防ぐ）
+                    $srcFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($npmrcFrom)
+                    $dstFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($npmrcTo)
+                    [System.IO.File]::Copy($srcFull, $dstFull, $false)
                     $status = 'Installed'; $message = 'etc\npmrc をコピーしました'
                 } catch {
-                    $status = 'Failed'; $message = $_.Exception.Message
+                    if (Test-Path -LiteralPath $npmrcTo) {
+                        $status = 'Skipped'; $message = '同期先に npmrc があるため上書きしません'
+                    } else {
+                        $status = 'Failed'; $message = $_.Exception.Message
+                    }
                 }
             } else {
                 $status = 'WhatIf'; $message = 'etc\npmrc をコピー'
@@ -308,7 +315,7 @@ function Sync-NvmPackage {
         $shown = if ($oldNpm) { $oldNpm } else { '' }
         if (-not $oldNpm) {
             $status = 'Failed'; $message = "同期元の npm のバージョンを読めません（node_modules\npm\package.json）"
-        } elseif ($oldNpm -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
+        } elseif ($oldNpm -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?\z') {
             $status = 'Failed'; $message = '同期元の npm のバージョンの形式が不正です'; $shown = ''
         } elseif ($oldNpm -eq $newNpm) {
             $status = 'Skipped'; $message = "同期先の npm は既に $oldNpm です"
