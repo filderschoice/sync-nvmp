@@ -6,6 +6,32 @@
 <!-- COPILOT_RECORDS:BEGIN -->
 
 ```yaml
+- date: 2026-12-13 14:30
+  summary: install.ps1・uninstall.ps1 のレビュー指摘を修正
+  details:
+    変更内容: >-
+      -ModulesRoot を最初に絶対パス化（GetUnresolvedProviderPathFromPSPath）して以降はそれだけを使うようにした。
+      install.ps1 の -Force は実ディレクトリに NvmPackageSync.psd1 が無ければ Skipped とし、置き換えは旧版を退避してから配置して
+      成功後に退避を削除（失敗時は戻す）。配置先とモジュールの元が同一・包含関係ならエラー。相対パス・-Force -WhatIf・
+      ジャンクションの置き換え・失敗時の旧版保持・包含関係・uninstall の -WhatIf とリンク先サブディレクトリ保持のテストを追加。
+      README と DESIGN.md R-06 を実装に合わせて修正。BL-017 の確認観点へ既定の配置先の解決を追記
+    変更ファイル:
+      - scripts/install.ps1
+      - scripts/uninstall.ps1
+      - tests/NvmPackageSync.Tests.ps1
+      - README.md
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/BACKLOG.md
+      - docs/records/managed/EXECUTE.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート（構文検査、Invoke-Pester -Path tests -EnableExit、markdownlint-cli2、
+      validate-records.py、scan-secrets.py）。脆弱性チェックは対象外
+    検証結果: >-
+      成功 - 構文検査 6 ファイルでエラー0、Pester 98件中98件成功、markdownlint・validate-records・scan-secrets 合格。
+      実環境の Modules は触っていない
+    関連ID:
+      - BL-018
 - date: 2026-12-13 13:30
   summary: scripts\uninstall.ps1 を追加し、README と DESIGN.md を更新
   details:

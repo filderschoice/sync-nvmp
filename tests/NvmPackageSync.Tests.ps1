@@ -883,6 +883,7 @@ Describe 'install.ps1' {
         $m = Join-Path $TestDrive 'm4'
         $d = Join-Path $m 'NvmPackageSync'
         New-Item -ItemType Directory -Path $d -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $d 'NvmPackageSync.psd1') -Value '@{}'
         Set-Content -LiteralPath (Join-Path $d 'marker.txt') -Value 'x'
         $r = @(& $script -ModulesRoot $m -Force)
         $r[0].Status | Should Be 'Replaced'
@@ -906,6 +907,69 @@ Describe 'install.ps1' {
         $r = @(& $script -ModulesRoot $m -WhatIf)
         $r[0].Status | Should Be 'WhatIf'
         Test-Path $m | Should Be $false
+    }
+    It '相対パスの -ModulesRoot も現在の場所を基準に配置する' {
+        $base = Join-Path $TestDrive 'rel1'
+        New-Item -ItemType Directory -Path $base -Force | Out-Null
+        Push-Location $base
+        try { $r = @(& $script -ModulesRoot '.\mods' -Copy) } finally { Pop-Location }
+        Test-Path (Join-Path $base 'mods\NvmPackageSync\NvmPackageSync.psd1') | Should Be $true
+        $r[0].Path | Should Be (Join-Path $base 'mods\NvmPackageSync')
+    }
+    It '-Force でも psd1 の無い実ディレクトリは置き換えず Skipped にする' {
+        $m = Join-Path $TestDrive 'f1'
+        $d = Join-Path $m 'NvmPackageSync'
+        New-Item -ItemType Directory -Path $d -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $d 'keep.txt') -Value 'x'
+        $r = @(& $script -ModulesRoot $m -Force -WarningAction SilentlyContinue)
+        $r[0].Status | Should Be 'Skipped'
+        Test-Path (Join-Path $d 'keep.txt') | Should Be $true
+    }
+    It '既存あり + -Force -WhatIf では何も変わらない' {
+        $m = Join-Path $TestDrive 'f2'
+        & $script -ModulesRoot $m -Copy | Out-Null
+        $d = Join-Path $m 'NvmPackageSync'
+        Set-Content -LiteralPath (Join-Path $d 'marker.txt') -Value 'x'
+        $r = @(& $script -ModulesRoot $m -Force -WhatIf)
+        $r[0].Status | Should Be 'WhatIf'
+        Test-Path (Join-Path $d 'marker.txt') | Should Be $true
+        @(Get-ChildItem -LiteralPath $m -Force).Count | Should Be 1
+    }
+    It '既存のジャンクションを既定のジャンクションで置き換えられる' {
+        $m = Join-Path $TestDrive 'f3'
+        & $script -ModulesRoot $m | Out-Null
+        $r = @(& $script -ModulesRoot $m -Force)
+        $r[0].Status | Should Be 'Replaced'
+        IsJunction (Join-Path $m 'NvmPackageSync') | Should Be $true
+        @(Get-ChildItem -LiteralPath $m -Force).Count | Should Be 1
+    }
+    It '配置に失敗したら旧版が元のまま残り、退避も残らない' {
+        $m = Join-Path $TestDrive 'f4'
+        $src = Join-Path $TestDrive 'f4src'
+        New-Item -ItemType Directory -Path $src -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $src 'NvmPackageSync.psd1') -Value '@{}'
+        Set-Content -LiteralPath (Join-Path $src 'locked.txt') -Value 'x'
+        & $script -ModulesRoot $m -Copy | Out-Null
+        $d = Join-Path $m 'NvmPackageSync'
+        Set-Content -LiteralPath (Join-Path $d 'old.txt') -Value 'old'
+        $fs = [System.IO.File]::Open((Join-Path $src 'locked.txt'), 'Open', 'Read', 'None')
+        try {
+            { & $script -ModulesRoot $m -Copy -Force -SourcePath $src } | Should Throw
+        } finally { $fs.Dispose() }
+        Test-Path (Join-Path $d 'old.txt') | Should Be $true
+        @(Get-ChildItem -LiteralPath $m -Force).Count | Should Be 1
+    }
+    It '配置先がモジュールの元と同一・包含関係ならエラー' {
+        $src = Join-Path $TestDrive 'c1\NvmPackageSync'
+        New-Item -ItemType Directory -Path $src -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $src 'NvmPackageSync.psd1') -Value '@{}'
+        { & $script -ModulesRoot (Join-Path $TestDrive 'c1') -SourcePath $src -Force } | Should Throw
+        Test-Path (Join-Path $src 'NvmPackageSync.psd1') | Should Be $true
+        $inner = Join-Path $TestDrive 'c2src'
+        New-Item -ItemType Directory -Path (Join-Path $inner 'NvmPackageSync\sub') -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $inner 'NvmPackageSync.psd1') -Value '@{}'
+        { & $script -ModulesRoot (Join-Path $inner 'NvmPackageSync\sub') -SourcePath $inner } | Should Throw
+        { & $script -ModulesRoot $TestDrive -SourcePath (Join-Path $TestDrive 'c2src\NvmPackageSync') } | Should Throw
     }
     It 'モジュールの元が無ければエラーで、何も作らない' {
         $m = Join-Path $TestDrive 'm7'
@@ -964,5 +1028,30 @@ Describe 'uninstall.ps1' {
         $r = @(& $uninstall -ModulesRoot $m -WhatIf)
         $r[0].Status | Should Be 'WhatIf'
         Test-Path (Join-Path $m 'NvmPackageSync\NvmPackageSync.psd1') | Should Be $true
+    }
+    It '-WhatIf ではジャンクションのリンクが残る' {
+        $m = Join-Path $TestDrive 'u6'
+        & $install -ModulesRoot $m | Out-Null
+        $r = @(& $uninstall -ModulesRoot $m -WhatIf)
+        $r[0].Status | Should Be 'WhatIf'
+        Test-Path (Join-Path $m 'NvmPackageSync\NvmPackageSync.psd1') | Should Be $true
+    }
+    It 'サブディレクトリを持つリンク先は、ジャンクション削除後も残る' {
+        $m = Join-Path $TestDrive 'u7'
+        $src = Join-Path $TestDrive 'u7src'
+        New-Item -ItemType Directory -Path (Join-Path $src 'sub') -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $src 'NvmPackageSync.psd1') -Value '@{}'
+        Set-Content -LiteralPath (Join-Path $src 'sub\a.txt') -Value 'x'
+        & $install -ModulesRoot $m -SourcePath $src | Out-Null
+        & $uninstall -ModulesRoot $m | Out-Null
+        Test-Path (Join-Path $src 'sub\a.txt') | Should Be $true
+    }
+    It '相対パスの -ModulesRoot でも取り除ける' {
+        $base = Join-Path $TestDrive 'u8'
+        & $install -ModulesRoot (Join-Path $base 'mods') -Copy | Out-Null
+        Push-Location $base
+        try { $r = @(& $uninstall -ModulesRoot '.\mods') } finally { Pop-Location }
+        $r[0].Status | Should Be 'Removed'
+        Test-Path (Join-Path $base 'mods\NvmPackageSync') | Should Be $false
     }
 }

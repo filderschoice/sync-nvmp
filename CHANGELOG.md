@@ -4,6 +4,8 @@
 
 ## 2026-12-13
 
+- install.ps1・uninstall.ps1 のレビュー指摘を修正した（-ModulesRoot の絶対パス化、-Force 時の psd1 確認、退避してから配置して失敗時は旧版へ戻す、
+  配置先と元の包含関係の拒否、テスト追加、README と DESIGN の記述修正）（BL-018）。
 - scripts\uninstall.ps1 を追加し、README の導入手順を install.ps1 推奨へ改めた（Import-Module・$PROFILE 追記は代替手段として残す）。
   DESIGN.md へ R-06 を追加した（BL-016）。
 - scripts\install.ps1 を追加した（利用者単位の Modules 配下へジャンクションまたはコピーで配置、-Force・-WhatIf 対応）。

@@ -81,11 +81,15 @@
   されるようにする。管理者権限は不要。配置先は `[Environment]::GetFolderPath('MyDocuments')` 配下の
   `WindowsPowerShell\Modules\NvmPackageSync`（`pwsh` がある、または `PowerShell\Modules` が既にあるときは
   `PowerShell\Modules\NvmPackageSync` も）。既定は `New-Item -ItemType Junction` によるリポジトリへのジャンクション、`-Copy` でコピー。
-  既存は上書きせず `Skipped`（警告）、`-Force` で置き換える（ジャンクションは `Directory.Delete(path, $false)` でリンクだけを削除し
-  リンク先を消さない）。`-WhatIf` では何も変更しない。`-ModulesRoot`（配置先を1か所へ差し替え。テスト用）と `-SourcePath`
-  （モジュールの元の差し替え。テスト用）を持つ。モジュールの元に `NvmPackageSync.psd1` が無ければエラー。結果は
+  既存は上書きせず `Skipped`（警告）、`-Force` で置き換える（実ディレクトリは `NvmPackageSync.psd1` を含む場合だけ。含まなければ
+  `Skipped`。旧版は同じ Modules 配下の `.NvmPackageSync.bak-<guid>` へ退避してから配置し、成功後に退避を削除、失敗時は戻す。
+  ジャンクションは `Directory.Delete(path, $false)` でリンクだけを削除しリンク先を消さない）。`-WhatIf` では何も変更しない。
+  `-ModulesRoot`（配置先を1か所へ差し替え。テスト用。最初に `$PSCmdlet.GetUnresolvedProviderPathFromPSPath` で絶対パス化し、
+  .NET のカレントディレクトリ基準とのずれを防ぐ）と `-SourcePath`（モジュールの元の差し替え。テスト用）を持つ。
+  モジュールの元に `NvmPackageSync.psd1` が無ければエラー。配置先がモジュールの元と同一または包含関係ならエラー。結果は
   `Path`・`Mode`・`Status`（`Installed`・`Replaced`・`Skipped`・`WhatIf`）・`Message` を出力する。
-  `scripts\uninstall.ps1`（SupportsShouldProcess、`-ModulesRoot`）は同じ配置先から取り除く。ジャンクションはリンクだけを削除し、
+  `scripts\uninstall.ps1`（SupportsShouldProcess、`-ModulesRoot`）は `WindowsPowerShell\Modules` と `PowerShell\Modules` の両方を
+  常に走査して取り除く。ジャンクションはリンクだけを削除し、
   実ディレクトリは `NvmPackageSync.psd1` を含む場合だけ削除する（含まなければ `Skipped`）。無ければ `NotFound`、他のモジュールは触らない。
   結果は `Path`・`Status`（`Removed`・`NotFound`・`Skipped`・`WhatIf`）・`Message`。モジュール本体（`src`）は変更しない。
   実機の PSModulePath への配置の確認は人手検証（BL-017）。

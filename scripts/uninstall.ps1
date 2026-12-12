@@ -11,7 +11,8 @@ $ErrorActionPreference = 'Stop'
 $moduleName = 'NvmPackageSync'
 
 if ($ModulesRoot) {
-    $roots = @($ModulesRoot)
+    # .NET の API は PowerShell の現在の場所を基準にしないため、最初に絶対パスへ解決する
+    $roots = @($PSCmdlet.GetUnresolvedProviderPathFromPSPath($ModulesRoot))
 } else {
     $docs = [Environment]::GetFolderPath('MyDocuments')
     $roots = @((Join-Path $docs 'WindowsPowerShell\Modules'), (Join-Path $docs 'PowerShell\Modules'))

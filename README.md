@@ -22,8 +22,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File <リポジトリのパス>\s
 - 配置先は `Documents\WindowsPowerShell\Modules\NvmPackageSync`（`pwsh` がある環境、または
   `Documents\PowerShell\Modules` が既にある環境では `Documents\PowerShell\Modules\NvmPackageSync` も）です。
 - 既定はリポジトリの `src\NvmPackageSync` へのジャンクションで、`git pull` による更新がそのまま反映されます。
-  リポジトリを移動・削除するとリンクが切れます。独立したコピーにするには `-Copy` を付けます（更新は再実行が必要）。
+  リポジトリを移動・削除するとリンクが切れます。独立したコピーにするには `-Copy` を付けます
+  （コピー版の更新は `-Force -Copy` での再実行が必要です）。
 - 既にインストールされている場合は上書きせず警告します。置き換えるには `-Force` を付けます。
+  置き換えは旧版を退避してから配置し、失敗したときは旧版へ戻します。`NvmPackageSync.psd1` が無いディレクトリは
+  `-Force` でも置き換えません。
 - `-WhatIf` を付けると何も変更せず、配置の予定だけを表示します。
 - 取り除くには `scripts\uninstall.ps1`（`-WhatIf` 対応）を実行します。ジャンクションはリンクだけを削除し、
   リポジトリ側のファイルは消えません。

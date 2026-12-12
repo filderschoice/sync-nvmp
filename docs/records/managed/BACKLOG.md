@@ -12,7 +12,9 @@
     実機（PowerShell 5.1 と、使っていれば PowerShell 7）で scripts\install.ps1 を実行して利用者の Modules 配下へ配置し、
     新しいセッションで Import-Module なしに nvmsync が使えること、既定のジャンクションでは git pull の変更が
     反映されること、既存のインストールがあるときは上書きせず知らせること（-Force で置き換え）、-WhatIf で何も変更されないこと、
-    scripts\uninstall.ps1 で取り除けること（リポジトリ側のファイルが消えないこと）を確認する
+    scripts\uninstall.ps1 で取り除けること（リポジトリ側のファイルが消えないこと）を確認する。
+    あわせて既定の配置先の解決（MyDocuments が OneDrive 等でリダイレクトされた環境、pwsh の有無による PowerShell\Modules への追加）が
+    実際の PSModulePath と一致することを確認する
   優先度: P2
   状態: 未着手
   担当: ユーザー
