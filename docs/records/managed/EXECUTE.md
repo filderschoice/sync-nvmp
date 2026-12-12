@@ -1,0 +1,165 @@
+<!-- markdownlint-disable-file MD041 -->
+<!-- AIエージェント専用実施記録ファイル（ユーザ編集禁止） -->
+<!-- このファイルはAIエージェントがプロンプト指示の処理実行時のみ自動更新します。 -->
+<!-- schema: records.execute.v1 -->
+
+<!-- COPILOT_RECORDS:BEGIN -->
+
+```yaml
+- date: 2026-12-12 15:30
+  summary: レビュー指摘の修正（入力検証・構文検査の堅牢化・native 呼び出しのエラー処理）
+  details:
+    変更内容: >-
+      DESIGN.md の品質ゲート記述を確定済みへ更新。構文検査スクリプトは対象0件で終了コード1とし、-Root 引数を追加して
+      0件・構文エラー・正常の3経路をテスト。From・To・Version を ConvertTo-NvmVersion で x.y.z に限定。
+      先頭が - のパッケージ名は Failed として install しない。Invoke-NvmExe・Invoke-NpmExe は関数内で
+      ErrorActionPreference を Continue にして終了コードで判定（Invoke-NvmExe は偽の nvm.cmd でテスト、
+      Invoke-NpmExe の実プロセス起動は未検証）
+    変更ファイル:
+      - src/NvmPackageSync/NvmPackageSync.psm1
+      - tests/NvmPackageSync.Tests.ps1
+      - scripts/check-powershell-syntax.ps1
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+      - docs/records/managed/BACKLOG.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート（構文検査、Invoke-Pester -Path tests -EnableExit、markdownlint-cli2、
+      validate-records.py、scan-secrets.py）。脆弱性チェックは対象外
+    検証結果: >-
+      成功 - 構文検査エラー0、Pester 41件中41件成功、markdownlint・validate-records・scan-secrets 合格
+    関連ID:
+      - BL-009
+- date: 2026-12-12 14:30
+  summary: ラッパーコマンド nvmsync（Invoke-NvmSync）を追加
+  details:
+    変更内容: >-
+      nvmsync install <ver> [-From] を実装。同期元の既定を nvm current の出力から取得し、nvm install の成功時のみ
+      Sync-NvmPackage へ From・To・Exclude・PreserveVersion・WhatIf を引き渡す。nvm install の失敗時は同期せず
+      例外にする。nvm use は実行しない。テストは Invoke-NvmExe と Sync-NvmPackage をモック
+    変更ファイル:
+      - src/NvmPackageSync/NvmPackageSync.psd1
+      - src/NvmPackageSync/NvmPackageSync.psm1
+      - tests/NvmPackageSync.Tests.ps1
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+      - docs/records/managed/BACKLOG.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート（構文検査 scripts/check-powershell-syntax.ps1、
+      Invoke-Pester -Path tests -EnableExit、markdownlint-cli2、validate-records.py、scan-secrets.py）。
+      脆弱性チェックは対象外
+    検証結果: >-
+      成功 - 構文検査エラー0、Pester 35件中35件成功、markdownlint・validate-records・scan-secrets 合格
+    関連ID:
+      - BL-006
+- date: 2026-12-12 14:00
+  summary: Sync-NvmPackage にパッケージ単位の結果オブジェクトと要約を追加
+  details:
+    変更内容: >-
+      パッケージ単位の失敗（非0終了・例外）を捕捉して残りを継続し、結果オブジェクト
+      （Name・Version・Status〔Installed/Skipped/Excluded/Failed/WhatIf〕・Message）を出力。件数の要約を
+      Write-Information で表示し、失敗が1件以上なら Write-Error する。一部失敗・WhatIf のテストを追加
+    変更ファイル:
+      - src/NvmPackageSync/NvmPackageSync.psm1
+      - tests/NvmPackageSync.Tests.ps1
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+      - docs/records/managed/BACKLOG.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート（構文検査 scripts/check-powershell-syntax.ps1、
+      Invoke-Pester -Path tests -EnableExit、markdownlint-cli2、validate-records.py、scan-secrets.py）。
+      脆弱性チェックは対象外
+    検証結果: >-
+      成功 - 構文検査エラー0、Pester 27件中27件成功、markdownlint・validate-records・scan-secrets 合格
+    関連ID:
+      - BL-005
+- date: 2026-12-12 13:30
+  summary: PowerShell モジュール向けに品質ゲート定義を確定（追加導入なし）
+  details:
+    変更内容: >-
+      ユーザー決定（BL-001 は A で進める）に従い、CLAUDE.md の品質ゲート表の replace-me 4行を置き換えた。
+      フォーマット/静的解析と型検査は PowerShell パーサーによる構文検査（新規 scripts/check-powershell-syntax.ps1）、
+      単体テストは Invoke-Pester -Path tests -EnableExit（Pester 3.4）、脆弱性チェックは依存パッケージが無いため対象外。
+      Install-Module は行っていない。CLAUDE.md は未追跡のベースラインファイルのため本コミットで初めて追加した
+    変更ファイル:
+      - CLAUDE.md
+      - scripts/check-powershell-syntax.ps1
+      - docs/records/managed/BACKLOG.md
+      - docs/records/managed/EXECUTE.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      scripts/check-powershell-syntax.ps1 ／ Invoke-Pester -Path tests -EnableExit ／ markdownlint-cli2 ／
+      validate-records.py ／ scan-secrets.py
+    検証結果: >-
+      成功 - 構文検査エラー0（3ファイル）、Pester 21件中21件成功、markdownlint・validate-records・scan-secrets 合格
+    関連ID:
+      - BL-001
+- date: 2026-12-12 13:00
+  summary: Sync-NvmPackage を追加
+  details:
+    変更内容: >-
+      同期元と同期先の差分（導入済み・リンク・既定除外 npm と corepack・-Exclude を除く）を、同期先の node.exe と
+      npm-cli.js を直接起動して npm install -g する Sync-NvmPackage を実装。-PreserveVersion、-WhatIf、
+      From と To の検証に対応。テストは Mock した Invoke-NpmExe の呼び出しを検証
+    変更ファイル:
+      - src/NvmPackageSync/NvmPackageSync.psd1
+      - src/NvmPackageSync/NvmPackageSync.psm1
+      - tests/NvmPackageSync.Tests.ps1
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+      - docs/records/managed/BACKLOG.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      Invoke-Pester -Path tests -EnableExit ／ PowerShell パーサーによる構文検査 ／ markdownlint-cli2 ／
+      validate-records.py ／ scan-secrets.py
+    検証結果: >-
+      成功 - Pester 21件中21件成功、構文検査エラー0、markdownlint・validate-records・scan-secrets 合格
+    関連ID:
+      - BL-004
+- date: 2026-12-12 12:30
+  summary: Get-NvmGlobalPackage を追加
+  details:
+    変更内容: >-
+      v<ver>\node_modules を走査してグローバルパッケージの名前・バージョン・IsLink を返す Get-NvmGlobalPackage を実装。
+      スコープ付き、package.json 欠落（警告してスキップ）、リンク（ジャンクション）、存在しないバージョンのテストを追加
+    変更ファイル:
+      - src/NvmPackageSync/NvmPackageSync.psd1
+      - src/NvmPackageSync/NvmPackageSync.psm1
+      - tests/NvmPackageSync.Tests.ps1
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+      - docs/records/managed/BACKLOG.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      Invoke-Pester -Path tests -EnableExit ／ PowerShell パーサーによる構文検査 ／ markdownlint-cli2 ／
+      validate-records.py ／ scan-secrets.py
+    検証結果: >-
+      成功 - Pester 15件中15件成功、構文検査エラー0、markdownlint・validate-records・scan-secrets 合格
+    関連ID:
+      - BL-003
+- date: 2026-12-12 12:00
+  summary: NvmPackageSync モジュールの骨格と nvm ルート解決を追加
+  details:
+    変更内容: >-
+      PowerShell モジュールの骨格を作成。Get-NvmRoot（NVM_HOME 優先、無ければ nvm root の出力を解析）と、
+      外部コマンドを集約した内部関数 Invoke-NvmExe・Invoke-NpmExe を実装。Pester 3.4 のテストを追加。
+      日本語を含む PowerShell ファイルは UTF-8 BOM 付きで保存（5.1 の文字化け対策）。DESIGN.md を新規作成
+    変更ファイル:
+      - src/NvmPackageSync/NvmPackageSync.psd1
+      - src/NvmPackageSync/NvmPackageSync.psm1
+      - tests/NvmPackageSync.Tests.ps1
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+      - docs/records/managed/BACKLOG.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      Invoke-Pester -Path tests -EnableExit ／ PowerShell パーサーによる構文検査 ／ markdownlint-cli2 ／
+      validate-records.py ／ scan-secrets.py
+    検証結果: >-
+      成功 - Pester 7件中7件成功、構文検査エラー0、markdownlint・validate-records・scan-secrets 合格
+    関連ID:
+      - BL-002
+```
+<!-- COPILOT_RECORDS:END -->

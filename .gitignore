@@ -1,1 +1,17 @@
-# first commit
+# Pester の出力
+TestResult.xml
+*.trx
+
+# 資格情報・環境ファイル（ガードレール 12.5: バージョン管理対象から除外）
+.env
+.env.*
+*.pfx
+*.pem
+*.key
+
+# Claude Code のローカル設定
+.claude/settings.local.json
+
+# ログ・一時ファイル
+*.log
+*.tmp

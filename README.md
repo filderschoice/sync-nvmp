@@ -1,0 +1,101 @@
+# NvmPackageSync
+
+nvm-windows で `nvm install` により別バージョンの Node.js を入れたとき、元のバージョンへ入れていた
+グローバル npm パッケージを新しいバージョンへ同期する PowerShell モジュールです。
+
+- 対象: Windows PowerShell 5.1 互換、nvm-windows
+- 実機の nvm-windows での動作確認は未実施です（人手検証として BACKLOG の BL-008 で管理）。
+  単体テストは nvm と npm をモックしています。
+
+## 導入
+
+リポジトリを取得し、モジュールを読み込みます。
+
+```powershell
+Import-Module <リポジトリのパス>\src\NvmPackageSync\NvmPackageSync.psd1
+```
+
+毎回読み込むには、PowerShell のプロファイル（`$PROFILE`）へ同じ行を追記します。
+
+```powershell
+Add-Content -Path $PROFILE -Value 'Import-Module <リポジトリのパス>\src\NvmPackageSync\NvmPackageSync.psd1'
+```
+
+`$PROFILE` が存在しない場合は、先に `New-Item -ItemType File -Path $PROFILE -Force` で作成してください。
+
+nvm のルートは環境変数 `NVM_HOME` を優先し、無ければ `nvm root` の出力から解決します。
+
+## 使い方
+
+### nvmsync install
+
+`nvm install` を実行し、成功した場合だけパッケージを同期します（`Invoke-NvmSync` のエイリアス）。
+
+```powershell
+# 現在のバージョン（nvm current）から 20.11.0 へ同期する
+nvmsync install 20.11.0
+
+# 同期元を指定する
+nvmsync install 20.11.0 -From 18.19.0
+
+# 実行内容だけを確認する（nvm install も実行しない）
+nvmsync install 20.11.0 -WhatIf
+```
+
+- バージョンは `x.y.z` 形式で指定します（先頭の `v` は可。`lts` などは不可）。
+- 同期元の既定は `nvm current` の出力です。判定できない場合は `-From` を指定してください。
+- `nvm install` が失敗した場合は同期せずエラーになります。
+
+### Sync-NvmPackage
+
+インストール済みの2つのバージョン間で同期します。
+
+```powershell
+Sync-NvmPackage -From 18.19.0 -To 20.11.0
+Sync-NvmPackage -From 18.19.0 -To 20.11.0 -WhatIf
+Sync-NvmPackage -From 18.19.0 -To 20.11.0 -Exclude yarn, pnpm
+Sync-NvmPackage -From 18.19.0 -To 20.11.0 -PreserveVersion
+```
+
+- `-WhatIf` はドライランで、npm を実行しません。
+- `-Exclude` は除外するパッケージ名を追加します（大文字小文字を区別しません）。
+- `-PreserveVersion` を付けると `name@version` で入れます。既定はパッケージ名のみ（最新版）です。
+- 同期先に同名が導入済みのパッケージと、`npm link` 由来のリンクは同期しません。
+- From と To が同じ、またはどちらかが未インストールの場合はエラーです。
+- パッケージごとに `Name`・`Version`・`Status`（`Installed` / `Skipped` / `Excluded` / `Failed` / `WhatIf`）・
+  `Message` を出力します。1件が失敗しても残りを処理し、件数の要約を表示します。
+  失敗が1件以上あるとエラーで知らせます。
+
+### Get-NvmGlobalPackage
+
+指定バージョンのグローバルパッケージを、`node_modules` の走査で一覧します（npm は起動しません）。
+
+```powershell
+Get-NvmGlobalPackage -Version 18.19.0
+```
+
+`Name`・`Version`・`IsLink`・`Path` を返します。`npm link` 由来のリンクは `IsLink` が `True` です。
+
+## 既定の除外対象
+
+`npm` と `corepack` は同期しません（Node.js に同梱されるため）。`-Exclude` で追加できます。
+
+## nvm use を自動実行しない理由
+
+nvm-windows の `nvm use` はシンボリックリンクの作成に管理者権限を要し、UAC の確認を伴います。
+そのため `nvmsync` は `nvm use` を実行しません。同期先の npm はパスを指定して直接起動するので、
+切り替え前でも同期できます。切り替えは利用者が明示的に実行してください。
+
+## テストの実行
+
+Pester 3.4 を使います。実環境の nvm・npm・ネットワークは使いません。
+
+```powershell
+Invoke-Pester -Path tests -EnableExit
+```
+
+構文検査は次のとおりです。
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-powershell-syntax.ps1
+```

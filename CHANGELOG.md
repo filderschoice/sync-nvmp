@@ -1,0 +1,17 @@
+# 変更履歴
+
+このリポジトリの主要な変更は本ファイルに記録します。
+
+## 2026-12-12
+
+- nvm-windows 向けグローバル npm パッケージ同期モジュール（NvmPackageSync）の作業を BACKLOG へ起票した
+  （BL-001〜BL-008）。品質ゲート定義の確定（BL-001）はツール導入と CLAUDE.md の変更を伴うため要確認、
+  実機の nvm での確認（BL-008）は人手検証とした。
+- NvmPackageSync モジュールの骨格（nvm ルート解決・外部コマンド集約・Pester テスト）を追加し、DESIGN.md を作成した（BL-002）。
+- Get-NvmGlobalPackage（node_modules 走査によるグローバルパッケージ一覧）を追加した（BL-003）。
+- Sync-NvmPackage（差分の npm install -g、除外・-PreserveVersion・-WhatIf 対応）を追加した（BL-004）。
+- CLAUDE.md の品質ゲート定義を PowerShell モジュール向けに確定した（追加導入なし。構文検査・Pester 3.4・脆弱性チェックは対象外）（BL-001）。
+- Sync-NvmPackage に結果オブジェクト・件数要約・失敗の継続処理を追加した（BL-005）。
+- ラッパーコマンド nvmsync（Invoke-NvmSync）を追加した（BL-006）。
+- README.md を追加し、導入手順・使い方・既定の除外対象・テストの実行方法を記載した（BL-007）。
+- レビュー指摘を修正した（バージョン文字列の検証、構文検査の0件検出、- 始まりのパッケージ名の拒否、native 呼び出しのエラー処理）（BL-009）。
