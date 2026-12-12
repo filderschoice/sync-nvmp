@@ -5,7 +5,7 @@
     Author            = 'NvmPackageSync contributors'
     Description       = 'nvm-windows で Node.js のバージョンを切り替えた際に、グローバル npm パッケージを同期する。'
     PowerShellVersion = '5.1'
-    FunctionsToExport = @('Get-NvmRoot', 'Get-NvmGlobalPackage')
+    FunctionsToExport = @('Get-NvmRoot', 'Get-NvmGlobalPackage', 'Sync-NvmPackage')
     CmdletsToExport   = @()
     VariablesToExport = @()
     AliasesToExport   = @()

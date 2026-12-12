@@ -6,6 +6,28 @@
 <!-- COPILOT_RECORDS:BEGIN -->
 
 ```yaml
+- date: 2026-12-12 13:00
+  summary: Sync-NvmPackage を追加
+  details:
+    変更内容: >-
+      同期元と同期先の差分（導入済み・リンク・既定除外 npm と corepack・-Exclude を除く）を、同期先の node.exe と
+      npm-cli.js を直接起動して npm install -g する Sync-NvmPackage を実装。-PreserveVersion、-WhatIf、
+      From と To の検証に対応。テストは Mock した Invoke-NpmExe の呼び出しを検証
+    変更ファイル:
+      - src/NvmPackageSync/NvmPackageSync.psd1
+      - src/NvmPackageSync/NvmPackageSync.psm1
+      - tests/NvmPackageSync.Tests.ps1
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+      - docs/records/managed/BACKLOG.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      Invoke-Pester -Path tests -EnableExit ／ PowerShell パーサーによる構文検査 ／ markdownlint-cli2 ／
+      validate-records.py ／ scan-secrets.py
+    検証結果: >-
+      成功 - Pester 21件中21件成功、構文検査エラー0、markdownlint・validate-records・scan-secrets 合格
+    関連ID:
+      - BL-004
 - date: 2026-12-12 12:30
   summary: Get-NvmGlobalPackage を追加
   details:

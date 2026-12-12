@@ -65,26 +65,7 @@
   完了条件: >-
     npm の一部失敗をモックしたテストで、後続パッケージが処理されること・結果オブジェクトの Status・
     要約の件数が検証され、Invoke-Pester -Path tests -EnableExit で全件成功する
-  依存:
-    - BL-004
-- id: BL-004
-  区分: 機能追加
-  タスク内容: >-
-    Sync-NvmPackage -From <ver> -To <ver> を実装する。BL-003 の一覧から、同期先に同名が既にあるもの・
-    除外対象（既定 npm と corepack、-Exclude で追加）を除き、同期先の node.exe と npm-cli.js を直接起動して
-    npm install -g を実行する。既定はパッケージ名のみ（最新版）、-PreserveVersion で name@version を指定する。
-    SupportsShouldProcess で -WhatIf（ドライラン）に対応する。From と To が同じ・未インストールのときはエラー
-  優先度: P1
-  状態: 未着手
-  担当: AIエージェント
-  完了条件: >-
-    npm 起動をモックした Pester 3.4 のテスト（差分計算、既定と追加の除外、-PreserveVersion、-WhatIf で
-    npm を呼ばない、From と To の検証）が Invoke-Pester -Path tests -EnableExit で全件成功する
   依存: []
-  根拠: >-
-    既定を最新版の再インストールにしたのは nvm（Unix 版）の reinstall-packages と同じ挙動で、メジャー更新時の
-    非互換を避けやすいため。同期先の npm をパスで直接起動するのは nvm use（管理者権限）を避けるため。
-    いずれも利用者のローカル環境内で完結し、安全性に影響しない既定値
 - id: BL-001
   区分: 品質ゲート
   タスク内容: >-

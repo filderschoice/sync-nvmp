@@ -31,10 +31,14 @@
   package.json が無い・読めないものは警告して除く。ジャンクション・シンボリックリンク（ReparsePoint）は
   `IsLink = $true` で返し同期対象にしない。バージョンは先頭の `v` 付きでも可。未インストールのバージョンはエラー、
   node_modules が無ければ空。
-- R-04 同期（未実装 BL-004・BL-005）: `Sync-NvmPackage -From -To` は差分を `npm install -g` で入れる。
-  既定は最新版（パッケージ名のみ）、`-PreserveVersion` で `name@version`。既定の除外は `npm` と `corepack`
-  （`-Exclude` で追加）。`-WhatIf` 対応。パッケージ単位の失敗は継続し、結果オブジェクト
-  （Name・Version・Status・Message）を出力、要約は `Write-Information`、失敗があれば `Write-Error`。
+- R-04 同期（BL-004 実装済み、結果オブジェクトと要約は BL-005 で未実装）: `Sync-NvmPackage -From -To [-Exclude]
+  [-PreserveVersion] [-Root]`（SupportsShouldProcess）は、同期元の一覧から、同期先に同名があるもの・リンク・除外対象
+  （既定 `npm` と `corepack`、`-Exclude` で追加。比較は大文字小文字を区別しない）を除いた差分を、
+  `Invoke-NpmExe` で `install -g <spec>` する。`<spec>` は既定がパッケージ名のみ（最新版）、`-PreserveVersion` で
+  `name@version`。`-WhatIf` では npm を呼ばない。From と To が同じ、またはどちらかが未インストールならエラー
+  （先頭の `v` は除去して比較）。現状の失敗時は非終了エラーで次のパッケージへ進む。
+  BL-005 で結果オブジェクト（Name・Version・Status〔Installed/Skipped/Excluded/Failed/WhatIf〕・Message）、
+  `Write-Information` の件数要約、失敗が1件以上なら `Write-Error` を追加する。
 - R-05 ラッパー（未実装 BL-006）: `nvmsync install <ver> [-From <ver>]`。同期元の既定は `nvm current`。
   `nvm install` 成功時のみ同期し、`nvm use` は自動実行しない（管理者権限と UAC を伴うため）。
 
@@ -54,7 +58,9 @@
 ## 実装制約
 
 - 文字コード: PowerShell 5.1 は BOM 無し UTF-8 を ANSI と解釈するため、日本語を含む `.ps1`/`.psm1`/`.psd1` は UTF-8 BOM 付きで保存する。
-- テスト: 実環境の nvm・npm・ネットワークを使わない。ファイル系は `TestDrive`、外部起動は Mock。
+- テスト: Pester 3.4 では `InModuleScope` に引数を渡せないためグローバル変数経由で渡し、Mock の呼び出し回数は
+  Context 単位で数えられるため、回数を検証する It は Context ごとに分ける。
+  実環境の nvm・npm・ネットワークを使わない。ファイル系は `TestDrive`、外部起動は Mock。
   実行は `Invoke-Pester -Path tests -EnableExit`。
 - 品質ゲートの PowerShell 向け定義は未確定（BL-001 要確認）。暫定は構文検査（パーサー）と Pester 3.4。
 - 実機確認は人手検証（BL-008）。

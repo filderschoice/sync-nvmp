@@ -101,3 +101,87 @@ Describe 'Get-NvmGlobalPackage' {
         { Get-NvmGlobalPackage -Version '99.0.0' -Root $root } | Should Throw
     }
 }
+
+Describe 'Sync-NvmPackage' {
+    function New-Pkg($mods, $name, $ver) {
+        $d = Join-Path $mods $name
+        New-Item -ItemType Directory -Path $d -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $d 'package.json') -Value ('{"name":"' + $name + '","version":"' + $ver + '"}') -Encoding UTF8
+    }
+    $root = Join-Path $TestDrive 'nvmsync'
+    $global:NvmSyncTestRoot = $root
+    $src = Join-Path $root 'v18.0.0\node_modules'
+    $dst = Join-Path $root 'v20.0.0\node_modules'
+    foreach ($n in @('npm', 'corepack', 'typescript', 'eslint', 'yarn', 'rimraf')) { New-Pkg $src $n '1.2.3' }
+    New-Pkg $src '@angular/cli' '17.0.0'
+    New-Pkg $dst 'yarn' '9.9.9'
+    New-Pkg $src 'linked' '0.0.1'
+    # linked はジャンクションに置き換える
+    Remove-Item -LiteralPath (Join-Path $src 'linked') -Recurse -Force
+    New-Pkg (Join-Path $TestDrive 'linktarget') 'x' '0.0.1'
+    New-Item -ItemType Junction -Path (Join-Path $src 'linked') -Value (Join-Path $TestDrive 'linktarget\x') | Out-Null
+
+    Context 'case' {
+    It '差分だけを npm install -g する（npm・corepack・導入済み・リンクは除く）' {
+            InModuleScope NvmPackageSync {
+                $root = $global:NvmSyncTestRoot
+                Mock Invoke-NpmExe { [pscustomobject]@{ ExitCode = 0; Output = @() } }
+                Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $root
+                Assert-MockCalled Invoke-NpmExe -Times 4 -Exactly
+                foreach ($n in @('typescript', 'eslint', 'rimraf', '@angular/cli')) {
+                    Assert-MockCalled Invoke-NpmExe -Times 1 -Exactly -ParameterFilter { ($Arguments -join ' ') -eq "install -g $n" }
+                }
+                Assert-MockCalled Invoke-NpmExe -Times 4 -Exactly -ParameterFilter { $NodeHome -eq (Join-Path $global:NvmSyncTestRoot 'v20.0.0') }
+            }
+        }
+    }
+    Context 'case' {
+    It '-Exclude で除外を追加できる' {
+            InModuleScope NvmPackageSync {
+                $root = $global:NvmSyncTestRoot
+                Mock Invoke-NpmExe { [pscustomobject]@{ ExitCode = 0; Output = @() } }
+                Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $root -Exclude 'ESLint', 'rimraf'
+                Assert-MockCalled Invoke-NpmExe -Times 2 -Exactly
+                Assert-MockCalled Invoke-NpmExe -Times 0 -Exactly -ParameterFilter { ($Arguments -join ' ') -eq 'install -g eslint' }
+            }
+        }
+    }
+    Context 'case' {
+    It '-PreserveVersion で name@version を指定する' {
+            InModuleScope NvmPackageSync {
+                $root = $global:NvmSyncTestRoot
+                Mock Invoke-NpmExe { [pscustomobject]@{ ExitCode = 0; Output = @() } }
+                Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $root -PreserveVersion
+                Assert-MockCalled Invoke-NpmExe -Times 1 -Exactly -ParameterFilter { ($Arguments -join ' ') -eq 'install -g @angular/cli@17.0.0' }
+                Assert-MockCalled Invoke-NpmExe -Times 1 -Exactly -ParameterFilter { ($Arguments -join ' ') -eq 'install -g typescript@1.2.3' }
+            }
+        }
+    }
+    Context 'case' {
+    It '-WhatIf では npm を呼ばない' {
+            InModuleScope NvmPackageSync {
+                $root = $global:NvmSyncTestRoot
+                Mock Invoke-NpmExe { throw '呼ばれてはならない' }
+                Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $root -WhatIf
+                Assert-MockCalled Invoke-NpmExe -Times 0 -Exactly
+            }
+        }
+    }
+    Context 'case' {
+    It 'From と To が同じならエラー' {
+            InModuleScope NvmPackageSync {
+                $root = $global:NvmSyncTestRoot
+                { Sync-NvmPackage -From '18.0.0' -To 'v18.0.0' -Root $root } | Should Throw
+            }
+        }
+    }
+    Context 'case' {
+    It 'From または To が未インストールならエラー' {
+            InModuleScope NvmPackageSync {
+                $root = $global:NvmSyncTestRoot
+                { Sync-NvmPackage -From '18.0.0' -To '99.0.0' -Root $root } | Should Throw
+                { Sync-NvmPackage -From '98.0.0' -To '20.0.0' -Root $root } | Should Throw
+            }
+        }
+    }
+}

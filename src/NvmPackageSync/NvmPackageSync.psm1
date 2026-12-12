@@ -111,4 +111,50 @@ function Get-NvmGlobalPackage {
     }
 }
 
-Export-ModuleMember -Function 'Get-NvmRoot', 'Get-NvmGlobalPackage'
+function Sync-NvmPackage {
+    <#
+    .SYNOPSIS
+        同期元バージョンのグローバル npm パッケージのうち、同期先に無いものを同期先へインストールする。
+    .DESCRIPTION
+        同期先の node.exe と npm-cli.js を直接起動して npm install -g を実行する（nvm use は不要）。
+        既定はパッケージ名のみ（最新版）、-PreserveVersion で name@version を指定する。
+        既定の除外は npm と corepack（-Exclude で追加）。リンク（IsLink）は同期しない。-WhatIf でドライラン。
+    #>
+    [CmdletBinding(SupportsShouldProcess)]
+    param(
+        [Parameter(Mandatory)][string]$From,
+        [Parameter(Mandatory)][string]$To,
+        [string[]]$Exclude = @(),
+        [switch]$PreserveVersion,
+        [string]$Root
+    )
+
+    if ([string]::IsNullOrWhiteSpace($Root)) { $Root = Get-NvmRoot }
+    $fromVer = $From.Trim().TrimStart('v', 'V')
+    $toVer = $To.Trim().TrimStart('v', 'V')
+    if ($fromVer -eq $toVer) { throw "同期元と同期先が同じバージョンです: v$fromVer" }
+    foreach ($v in @($fromVer, $toVer)) {
+        if (-not (Test-Path -LiteralPath (Join-Path $Root "v$v") -PathType Container)) {
+            throw "Node.js v$v はインストールされていません。"
+        }
+    }
+
+    $excluded = @('npm', 'corepack') + @($Exclude) | ForEach-Object { "$_".ToLowerInvariant() }
+    $existing = @(Get-NvmGlobalPackage -Version $toVer -Root $Root -WarningAction SilentlyContinue | ForEach-Object { $_.Name.ToLowerInvariant() })
+    $targets = @(Get-NvmGlobalPackage -Version $fromVer -Root $Root | Where-Object {
+            -not $_.IsLink -and
+            ($excluded -notcontains $_.Name.ToLowerInvariant()) -and
+            ($existing -notcontains $_.Name.ToLowerInvariant())
+        })
+
+    $nodeHome = Join-Path $Root "v$toVer"
+    foreach ($pkg in $targets) {
+        $spec = if ($PreserveVersion) { "$($pkg.Name)@$($pkg.Version)" } else { $pkg.Name }
+        if ($PSCmdlet.ShouldProcess("v$toVer", "npm install -g $spec")) {
+            $r = Invoke-NpmExe -NodeHome $nodeHome -Arguments @('install', '-g', $spec)
+            if ($r.ExitCode -ne 0) { Write-Error "$spec のインストールに失敗しました（終了コード $($r.ExitCode)）。" }
+        }
+    }
+}
+
+Export-ModuleMember -Function 'Get-NvmRoot', 'Get-NvmGlobalPackage', 'Sync-NvmPackage'
