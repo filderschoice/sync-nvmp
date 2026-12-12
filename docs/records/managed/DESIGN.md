@@ -25,12 +25,15 @@
 - R-02 外部コマンドの集約（実装済み）: `Invoke-NvmExe -Arguments` と `Invoke-NpmExe -NodeHome -Arguments` が
   外部プロセス起動の唯一の入口で、戻り値は `[pscustomobject]@{ ExitCode; Output }`。`Invoke-NpmExe` は
   `<NodeHome>\node.exe` と `<NodeHome>\node_modules\npm\bin\npm-cli.js` を直接起動し、`nvm use` を要さない。
-  両関数は内部関数（非公開）で、テストは `InModuleScope` 内で `Mock` する。
+  両関数は内部関数（非公開）で、テストは `InModuleScope` 内で `Mock` する。呼び出し元が
+  `$ErrorActionPreference = 'Stop'` でも native の stderr で終了エラー化しないよう、関数内で `Continue` にして終了コードで判定する
+  （`Invoke-NvmExe` は偽の nvm.cmd でテスト済み。`Invoke-NpmExe` は同じ実装だが実プロセス起動は未検証）。
 - R-03 一覧取得（実装済み）: `Get-NvmGlobalPackage -Version <ver> [-Root]` は `v<ver>\node_modules` を走査し、
   `Name`・`Version`・`IsLink`・`Path` を返す。`@scope` 配下は `@scope/name`、`.` 始まりのディレクトリは除外、
   package.json が無い・読めないものは警告して除く。ジャンクション・シンボリックリンク（ReparsePoint）は
   `IsLink = $true` で返し同期対象にしない。バージョンは先頭の `v` 付きでも可。未インストールのバージョンはエラー、
-  node_modules が無ければ空。
+  node_modules が無ければ空。バージョン文字列は内部関数 `ConvertTo-NvmVersion` で `x.y.z`（先頭の `v` は可）に限り、
+  パス組み立てへの逸脱を防ぐ（`Sync-NvmPackage`・`Invoke-NvmSync` の From・To も同じ検証）。
 - R-04 同期（実装済み BL-004・BL-005）: `Sync-NvmPackage -From -To [-Exclude] [-PreserveVersion] [-Root]`
   （SupportsShouldProcess）は、同期元の全パッケージを走査し、パッケージごとに結果オブジェクト
   （`Name`・`Version`・`Status`・`Message`）をパイプラインへ出力する。`Status` は次のとおり。
@@ -38,7 +41,8 @@
   `Skipped`（リンク、または同期先に同名が導入済み）、`Installed`、`Failed`（npm の非0終了または起動の例外。
   `Message` に理由）、`WhatIf`（`-WhatIf` で npm を呼ばない場合）。
   インストールは `Invoke-NpmExe` で `install -g <spec>`。`<spec>` は既定がパッケージ名のみ（最新版）、
-  `-PreserveVersion` で `name@version`。1件の失敗で止めず残りを処理する。
+  `-PreserveVersion` で `name@version`。名前が `-` で始まるものは npm のオプションと解釈されるため
+  `Failed`（理由つき）にして install しない。1件の失敗で止めず残りを処理する。
   最後に件数の要約（Installed・Skipped・Excluded・Failed・WhatIf）を `Write-Information`
   （`-InformationAction Continue` で表示）で出し、Failed が1件以上なら `Write-Error`（非終了）で知らせる。
   From と To が同じ、またはどちらかが未インストールならエラー（先頭の `v` は除去して比較）。
@@ -70,7 +74,8 @@
   Context 単位で数えられるため、回数を検証する It は Context ごとに分ける。
   実環境の nvm・npm・ネットワークを使わない。ファイル系は `TestDrive`、外部起動は Mock。
   実行は `Invoke-Pester -Path tests -EnableExit`。
-- 品質ゲートの PowerShell 向け定義は未確定（BL-001 要確認）。暫定は構文検査（パーサー）と Pester 3.4。
+- 品質ゲートの PowerShell 向け定義は確定済み（CLAUDE.md の品質ゲート定義）。構文検査（`scripts/check-powershell-syntax.ps1`。
+  対象ファイルが0件または構文エラーがあれば終了コード1）、Pester 3.4、脆弱性チェックは依存が無いため対象外。
 - 実機確認は人手検証（BL-008）。
 
 ## エージェント実装指示

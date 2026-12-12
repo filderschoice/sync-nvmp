@@ -1,6 +1,13 @@
 ﻿# PowerShell ファイル（src と tests 配下の ps1/psm1/psd1）をパーサーで構文検査する。エラーがあれば終了コード1。
+# -Root はテスト用（既定はリポジトリのルート）。
+param([string]$Root = (Join-Path $PSScriptRoot '..'))
+
 $failed = 0
-$files = Get-ChildItem -Path (Join-Path $PSScriptRoot '..\src'), (Join-Path $PSScriptRoot '..\tests') -Recurse -Include *.ps1, *.psm1, *.psd1
+$files = @(Get-ChildItem -Path (Join-Path $Root 'src'), (Join-Path $Root 'tests') -Recurse -Include *.ps1, *.psm1, *.psd1 -ErrorAction SilentlyContinue)
+if ($files.Count -eq 0) {
+    Write-Host '構文検査: 対象ファイルが0件です（パスの誤りの可能性）。'
+    exit 1
+}
 foreach ($f in $files) {
     $errors = $null
     [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors)

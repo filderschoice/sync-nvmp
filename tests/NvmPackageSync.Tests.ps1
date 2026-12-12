@@ -334,3 +334,74 @@ Describe 'Invoke-NvmSync' {
         }
     }
 }
+
+Describe '構文検査スクリプト' {
+    $script = (Resolve-Path (Join-Path $PSScriptRoot '..\scripts\check-powershell-syntax.ps1')).Path
+    function Invoke-Check($root) {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File $script -Root $root | Out-Null
+        $LASTEXITCODE
+    }
+
+    It '対象ファイルが0件なら終了コード1' {
+        $r = Join-Path $TestDrive 'empty'
+        New-Item -ItemType Directory -Path $r | Out-Null
+        Invoke-Check $r | Should Be 1
+    }
+    It '構文エラーのファイルがあれば終了コード1' {
+        $r = Join-Path $TestDrive 'bad'
+        New-Item -ItemType Directory -Path (Join-Path $r 'src') -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $r 'src\bad.ps1') -Value 'function { (' -Encoding UTF8
+        Invoke-Check $r | Should Be 1
+    }
+    It '正常なファイルだけなら終了コード0' {
+        $r = Join-Path $TestDrive 'good'
+        New-Item -ItemType Directory -Path (Join-Path $r 'src') -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $r 'src\ok.ps1') -Value 'Get-Date | Out-Null' -Encoding UTF8
+        Invoke-Check $r | Should Be 0
+    }
+}
+
+Describe '入力の検証と堅牢性' {
+    $root = Join-Path $TestDrive 'nvmharden'
+    $global:NvmHardenRoot = $root
+    foreach ($v in @('18.0.0', '20.0.0')) { New-Item -ItemType Directory -Path (Join-Path $root "v$v\node_modules") -Force | Out-Null }
+    $evil = Join-Path $root 'v18.0.0\node_modules\-g'
+    New-Item -ItemType Directory -Path $evil -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $evil 'package.json') -Value '{"name":"-g","version":"1.0.0"}' -Encoding UTF8
+
+    It 'Sync-NvmPackage は x.y.z 以外の From / To を拒否する' {
+        InModuleScope NvmPackageSync {
+            $r = $global:NvmHardenRoot
+            { Sync-NvmPackage -From '..\..\x' -To '20.0.0' -Root $r } | Should Throw
+            { Sync-NvmPackage -From '18.0.0' -To '20.0' -Root $r } | Should Throw
+            { Get-NvmGlobalPackage -Version '..' -Root $r } | Should Throw
+        }
+    }
+    Context '- で始まるパッケージ名' {
+        InModuleScope NvmPackageSync {
+            Mock Invoke-NpmExe { [pscustomobject]@{ ExitCode = 0; Output = @() } }
+            $global:NvmHardenOut = @(Sync-NvmPackage -From '18.0.0' -To '20.0.0' -Root $global:NvmHardenRoot 6>$null)
+        }
+        It 'Failed（理由つき）にして npm を呼ばない' {
+            $o = $global:NvmHardenOut | Where-Object Name -eq '-g'
+            $o.Status | Should Be 'Failed'
+            $o.Message | Should Match 'オプション'
+            InModuleScope NvmPackageSync { Assert-MockCalled Invoke-NpmExe -Times 0 -Exactly }
+        }
+    }
+    It 'Invoke-NvmExe は ErrorActionPreference=Stop でも stderr で例外にせず終了コードを返す' {
+        $dir = Join-Path $TestDrive 'fakebin'
+        New-Item -ItemType Directory -Path $dir | Out-Null
+        Set-Content -LiteralPath (Join-Path $dir 'nvm.cmd') -Value "@echo off`r`necho oops 1>&2`r`nexit /b 3" -Encoding ASCII
+        $oldPath = $env:PATH
+        $env:PATH = "$dir;$oldPath"
+        try {
+            InModuleScope NvmPackageSync {
+                $ErrorActionPreference = 'Stop'
+                $r = Invoke-NvmExe -Arguments @('x')
+                $r.ExitCode | Should Be 3
+                ($r.Output -join '') | Should Match 'oops'
+            }
+        } finally { $env:PATH = $oldPath }
+    }
+}

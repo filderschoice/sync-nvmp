@@ -6,6 +6,30 @@
 <!-- COPILOT_RECORDS:BEGIN -->
 
 ```yaml
+- date: 2026-12-12 15:30
+  summary: レビュー指摘の修正（入力検証・構文検査の堅牢化・native 呼び出しのエラー処理）
+  details:
+    変更内容: >-
+      DESIGN.md の品質ゲート記述を確定済みへ更新。構文検査スクリプトは対象0件で終了コード1とし、-Root 引数を追加して
+      0件・構文エラー・正常の3経路をテスト。From・To・Version を ConvertTo-NvmVersion で x.y.z に限定。
+      先頭が - のパッケージ名は Failed として install しない。Invoke-NvmExe・Invoke-NpmExe は関数内で
+      ErrorActionPreference を Continue にして終了コードで判定（Invoke-NvmExe は偽の nvm.cmd でテスト、
+      Invoke-NpmExe の実プロセス起動は未検証）
+    変更ファイル:
+      - src/NvmPackageSync/NvmPackageSync.psm1
+      - tests/NvmPackageSync.Tests.ps1
+      - scripts/check-powershell-syntax.ps1
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+      - docs/records/managed/BACKLOG.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート（構文検査、Invoke-Pester -Path tests -EnableExit、markdownlint-cli2、
+      validate-records.py、scan-secrets.py）。脆弱性チェックは対象外
+    検証結果: >-
+      成功 - 構文検査エラー0、Pester 41件中41件成功、markdownlint・validate-records・scan-secrets 合格
+    関連ID:
+      - BL-009
 - date: 2026-12-12 14:30
   summary: ラッパーコマンド nvmsync（Invoke-NvmSync）を追加
   details:

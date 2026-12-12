@@ -9,6 +9,8 @@ function Invoke-NvmExe {
 
     $cmd = Get-Command -Name 'nvm' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $cmd) { throw 'nvm コマンドが見つかりません。nvm-windows をインストールし PATH を確認してください。' }
+    # 呼び出し元が Stop でも、native の stderr で終了エラー化せず終了コードで判定する
+    $ErrorActionPreference = 'Continue'
     $out = & $cmd.Source @Arguments 2>&1 | ForEach-Object { "$_" }
     [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = @($out) }
 }
@@ -26,8 +28,19 @@ function Invoke-NpmExe {
     foreach ($p in @($node, $npmCli)) {
         if (-not (Test-Path -LiteralPath $p)) { throw "ファイルが見つかりません: $p" }
     }
+    $ErrorActionPreference = 'Continue'
     $out = & $node $npmCli @Arguments 2>&1 | ForEach-Object { "$_" }
     [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = @($out) }
+}
+
+function ConvertTo-NvmVersion {
+    # x.y.z 形式（先頭の v は可）だけを受け付け、v を除いた文字列を返す（パス組み立てへの逸脱を防ぐ）。
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Version)
+
+    $v = $Version.Trim().TrimStart('v', 'V')
+    if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "バージョンは x.y.z 形式で指定してください: $Version" }
+    $v
 }
 
 function Get-NvmRoot {
@@ -71,7 +84,7 @@ function Get-NvmGlobalPackage {
     )
 
     if ([string]::IsNullOrWhiteSpace($Root)) { $Root = Get-NvmRoot }
-    $ver = $Version.Trim().TrimStart('v', 'V')
+    $ver = ConvertTo-NvmVersion -Version $Version
     $versionDir = Join-Path $Root "v$ver"
     if (-not (Test-Path -LiteralPath $versionDir -PathType Container)) {
         throw "Node.js v$ver はインストールされていません: $versionDir"
@@ -130,8 +143,8 @@ function Sync-NvmPackage {
     )
 
     if ([string]::IsNullOrWhiteSpace($Root)) { $Root = Get-NvmRoot }
-    $fromVer = $From.Trim().TrimStart('v', 'V')
-    $toVer = $To.Trim().TrimStart('v', 'V')
+    $fromVer = ConvertTo-NvmVersion -Version $From
+    $toVer = ConvertTo-NvmVersion -Version $To
     if ($fromVer -eq $toVer) { throw "同期元と同期先が同じバージョンです: v$fromVer" }
     foreach ($v in @($fromVer, $toVer)) {
         if (-not (Test-Path -LiteralPath (Join-Path $Root "v$v") -PathType Container)) {
@@ -154,6 +167,8 @@ function Sync-NvmPackage {
             $status = 'Skipped'; $message = 'リンク（npm link）のため同期しません'
         } elseif ($existing -contains $key) {
             $status = 'Skipped'; $message = '同期先に導入済み'
+        } elseif ($pkg.Name.StartsWith('-')) {
+            $status = 'Failed'; $message = 'パッケージ名が - で始まり npm のオプションと解釈されるためインストールしません'
         } else {
             $spec = if ($PreserveVersion) { "$($pkg.Name)@$($pkg.Version)" } else { $pkg.Name }
             if ($PSCmdlet.ShouldProcess("v$toVer", "npm install -g $spec")) {
@@ -199,8 +214,7 @@ function Invoke-NvmSync {
         [string]$Root
     )
 
-    $toVer = $Version.Trim().TrimStart('v', 'V')
-    if ($toVer -notmatch '^\d+\.\d+\.\d+$') { throw "バージョンは x.y.z 形式で指定してください: $Version" }
+    $toVer = ConvertTo-NvmVersion -Version $Version
 
     if ([string]::IsNullOrWhiteSpace($From)) {
         $cur = Invoke-NvmExe -Arguments @('current')
@@ -210,7 +224,7 @@ function Invoke-NvmSync {
         }
         if (-not $fromVer) { throw '同期元を判定できません（nvm current が有効なバージョンを返しませんでした）。-From で指定してください。' }
     } else {
-        $fromVer = $From.Trim().TrimStart('v', 'V')
+        $fromVer = ConvertTo-NvmVersion -Version $From
     }
 
     if ([string]::IsNullOrWhiteSpace($Root)) { $Root = Get-NvmRoot }
