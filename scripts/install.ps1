@@ -85,12 +85,23 @@ foreach ($root in $roots) {
             }
         } catch {
             if ($backup) {
-                Remove-Entry $dest
-                [System.IO.Directory]::Move($backup, $dest)
+                try {
+                    Remove-Entry $dest
+                    [System.IO.Directory]::Move($backup, $dest)
+                } catch {
+                    Write-Warning "旧版を元へ戻せませんでした。旧版は退避先に残っています: $backup （理由: $($_.Exception.Message)）"
+                }
             }
             throw
         }
-        if ($backup) { Remove-Entry $backup }
+        if ($backup) {
+            try {
+                Remove-Entry $backup
+            } catch {
+                $message = "配置は成功しましたが、旧版の退避を削除できませんでした: $backup"
+                Write-Warning "$message （理由: $($_.Exception.Message)）"
+            }
+        }
     }
     [pscustomobject]@{ Path = $dest; Mode = $mode; Status = $status; Message = $message }
 }

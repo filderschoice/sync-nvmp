@@ -83,6 +83,10 @@
   `PowerShell\Modules\NvmPackageSync` も）。既定は `New-Item -ItemType Junction` によるリポジトリへのジャンクション、`-Copy` でコピー。
   既存は上書きせず `Skipped`（警告）、`-Force` で置き換える（実ディレクトリは `NvmPackageSync.psd1` を含む場合だけ。含まなければ
   `Skipped`。旧版は同じ Modules 配下の `.NvmPackageSync.bak-<guid>` へ退避してから配置し、成功後に退避を削除、失敗時は戻す。
+  戻せなければ退避先の完全パスを警告して元の例外を再送出し、退避の削除に失敗したら警告して続行する（`Message` に残った旨を入れる）。
+  通常ファイルが既存の場合も `Skipped`。リンク先に psd1 があるジャンクションの置換はリンクだけが差し替わりリンク先は残る。
+  既知の制約として、包含判定は文字列比較で、8.3 短縮名・`\\?\`・ジャンクション経由の実体同一性までは見ない。復元失敗・退避削除失敗の経路は
+  排他ロックでは再現できず自動テストが無い（未検証）。
   ジャンクションは `Directory.Delete(path, $false)` でリンクだけを削除しリンク先を消さない）。`-WhatIf` では何も変更しない。
   `-ModulesRoot`（配置先を1か所へ差し替え。テスト用。最初に `$PSCmdlet.GetUnresolvedProviderPathFromPSPath` で絶対パス化し、
   .NET のカレントディレクトリ基準とのずれを防ぐ）と `-SourcePath`（モジュールの元の差し替え。テスト用）を持つ。

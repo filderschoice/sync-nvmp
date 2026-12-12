@@ -954,22 +954,37 @@ Describe 'install.ps1' {
         Set-Content -LiteralPath (Join-Path $d 'old.txt') -Value 'old'
         $fs = [System.IO.File]::Open((Join-Path $src 'locked.txt'), 'Open', 'Read', 'None')
         try {
-            { & $script -ModulesRoot $m -Copy -Force -SourcePath $src } | Should Throw
+            { & $script -ModulesRoot $m -Copy -Force -SourcePath $src } | Should Throw 'locked.txt'
         } finally { $fs.Dispose() }
         Test-Path (Join-Path $d 'old.txt') | Should Be $true
         @(Get-ChildItem -LiteralPath $m -Force).Count | Should Be 1
     }
-    It '配置先がモジュールの元と同一・包含関係ならエラー' {
-        $src = Join-Path $TestDrive 'c1\NvmPackageSync'
-        New-Item -ItemType Directory -Path $src -Force | Out-Null
-        Set-Content -LiteralPath (Join-Path $src 'NvmPackageSync.psd1') -Value '@{}'
-        { & $script -ModulesRoot (Join-Path $TestDrive 'c1') -SourcePath $src -Force } | Should Throw
-        Test-Path (Join-Path $src 'NvmPackageSync.psd1') | Should Be $true
-        $inner = Join-Path $TestDrive 'c2src'
-        New-Item -ItemType Directory -Path (Join-Path $inner 'NvmPackageSync\sub') -Force | Out-Null
-        Set-Content -LiteralPath (Join-Path $inner 'NvmPackageSync.psd1') -Value '@{}'
-        { & $script -ModulesRoot (Join-Path $inner 'NvmPackageSync\sub') -SourcePath $inner } | Should Throw
-        { & $script -ModulesRoot $TestDrive -SourcePath (Join-Path $TestDrive 'c2src\NvmPackageSync') } | Should Throw
+    It '配置先がモジュールの元と同一・包含関係ならエラー（元のディレクトリは変わらない）' {
+        # 元 = <root>\NvmPackageSync（配置先と同一）
+        $r1 = Join-Path $TestDrive 'c1'
+        $src1 = Join-Path $r1 'NvmPackageSync'
+        New-Item -ItemType Directory -Path $src1 -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $src1 'NvmPackageSync.psd1') -Value '@{}'
+        { & $script -ModulesRoot $r1 -SourcePath $src1 -Force } | Should Throw '同一または包含'
+        Test-Path (Join-Path $src1 'NvmPackageSync.psd1') | Should Be $true
+        # 元が配置先の子孫（元 = <root>\NvmPackageSync\sub）
+        $r2 = Join-Path $TestDrive 'c2'
+        $src2 = Join-Path $r2 'NvmPackageSync\sub'
+        New-Item -ItemType Directory -Path $src2 -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $src2 'NvmPackageSync.psd1') -Value '@{}'
+        { & $script -ModulesRoot $r2 -SourcePath $src2 -Force } | Should Throw '同一または包含'
+        Test-Path (Join-Path $src2 'NvmPackageSync.psd1') | Should Be $true
+        # 配置先が元の子孫（元 = c3、root = c3、dest = c3\NvmPackageSync）
+        $src3 = Join-Path $TestDrive 'c3'
+        New-Item -ItemType Directory -Path $src3 -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $src3 'NvmPackageSync.psd1') -Value '@{}'
+        { & $script -ModulesRoot $src3 -SourcePath $src3 } | Should Throw '同一または包含'
+        Test-Path (Join-Path $src3 'NvmPackageSync') | Should Be $false
+        # 無関係な場所なら通る
+        $src4 = Join-Path $TestDrive 'c4src'
+        New-Item -ItemType Directory -Path $src4 -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $src4 'NvmPackageSync.psd1') -Value '@{}'
+        { & $script -ModulesRoot (Join-Path $TestDrive 'c4mods') -SourcePath $src4 -Copy } | Should Not Throw
     }
     It 'モジュールの元が無ければエラーで、何も作らない' {
         $m = Join-Path $TestDrive 'm7'

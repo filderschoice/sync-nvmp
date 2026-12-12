@@ -4,6 +4,8 @@
 
 ## 2026-12-13
 
+- install.ps1 の復元失敗時は退避先を警告して元の例外を再送出し、退避の削除失敗は警告して続行するようにした。
+  テストの判定を厳密にし、README・DESIGN の保証範囲と既知の制約を追記した（BL-019）。
 - install.ps1・uninstall.ps1 のレビュー指摘を修正した（-ModulesRoot の絶対パス化、-Force 時の psd1 確認、退避してから配置して失敗時は旧版へ戻す、
   配置先と元の包含関係の拒否、テスト追加、README と DESIGN の記述修正）（BL-018）。
 - scripts\uninstall.ps1 を追加し、README の導入手順を install.ps1 推奨へ改めた（Import-Module・$PROFILE 追記は代替手段として残す）。
