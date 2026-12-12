@@ -6,6 +6,27 @@
 <!-- COPILOT_RECORDS:BEGIN -->
 
 ```yaml
+- date: 2026-12-12 12:30
+  summary: Get-NvmGlobalPackage を追加
+  details:
+    変更内容: >-
+      v<ver>\node_modules を走査してグローバルパッケージの名前・バージョン・IsLink を返す Get-NvmGlobalPackage を実装。
+      スコープ付き、package.json 欠落（警告してスキップ）、リンク（ジャンクション）、存在しないバージョンのテストを追加
+    変更ファイル:
+      - src/NvmPackageSync/NvmPackageSync.psd1
+      - src/NvmPackageSync/NvmPackageSync.psm1
+      - tests/NvmPackageSync.Tests.ps1
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+      - docs/records/managed/BACKLOG.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      Invoke-Pester -Path tests -EnableExit ／ PowerShell パーサーによる構文検査 ／ markdownlint-cli2 ／
+      validate-records.py ／ scan-secrets.py
+    検証結果: >-
+      成功 - Pester 15件中15件成功、構文検査エラー0、markdownlint・validate-records・scan-secrets 合格
+    関連ID:
+      - BL-003
 - date: 2026-12-12 12:00
   summary: NvmPackageSync モジュールの骨格と nvm ルート解決を追加
   details:

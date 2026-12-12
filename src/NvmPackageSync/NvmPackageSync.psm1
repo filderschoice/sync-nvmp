@@ -55,4 +55,60 @@ function Get-NvmRoot {
     throw 'nvm root の出力からルートを解析できませんでした。NVM_HOME 環境変数を設定してください。'
 }
 
-Export-ModuleMember -Function 'Get-NvmRoot'
+function Get-NvmGlobalPackage {
+    <#
+    .SYNOPSIS
+        指定バージョンのグローバル npm パッケージを、node_modules の走査で一覧する（npm は起動しない）。
+    .DESCRIPTION
+        通常パッケージと @scope 配下のパッケージの package.json から名前とバージョンを読む。
+        npm link 由来のリンク（ジャンクション・シンボリックリンク）は IsLink = $true で返す（同期対象にはしない）。
+        package.json が無い・読めないものは警告して除く。
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Version,
+        [string]$Root
+    )
+
+    if ([string]::IsNullOrWhiteSpace($Root)) { $Root = Get-NvmRoot }
+    $ver = $Version.Trim().TrimStart('v', 'V')
+    $versionDir = Join-Path $Root "v$ver"
+    if (-not (Test-Path -LiteralPath $versionDir -PathType Container)) {
+        throw "Node.js v$ver はインストールされていません: $versionDir"
+    }
+    $modules = Join-Path $versionDir 'node_modules'
+    if (-not (Test-Path -LiteralPath $modules -PathType Container)) { return }
+
+    $candidates = foreach ($dir in Get-ChildItem -LiteralPath $modules -Directory -Force) {
+        if ($dir.Name.StartsWith('.')) { continue }
+        if ($dir.Name.StartsWith('@')) {
+            Get-ChildItem -LiteralPath $dir.FullName -Directory -Force | Where-Object { -not $_.Name.StartsWith('.') }
+        } else {
+            $dir
+        }
+    }
+
+    foreach ($dir in $candidates) {
+        $isLink = [bool]($dir.Attributes -band [System.IO.FileAttributes]::ReparsePoint)
+        $json = Join-Path $dir.FullName 'package.json'
+        $pkg = $null
+        if (Test-Path -LiteralPath $json -PathType Leaf) {
+            try { $pkg = Get-Content -LiteralPath $json -Raw -Encoding UTF8 | ConvertFrom-Json } catch { $pkg = $null }
+        }
+        if (-not $pkg -or -not ($pkg.PSObject.Properties.Name -contains 'version')) {
+            Write-Warning "package.json を読めないためスキップします: $($dir.FullName)"
+            continue
+        }
+        $name = if ($pkg.PSObject.Properties.Name -contains 'name' -and $pkg.name) { [string]$pkg.name }
+                elseif ($dir.Parent.Name.StartsWith('@')) { "$($dir.Parent.Name)/$($dir.Name)" }
+                else { $dir.Name }
+        [pscustomobject]@{
+            Name    = $name
+            Version = [string]$pkg.version
+            IsLink  = $isLink
+            Path    = $dir.FullName
+        }
+    }
+}
+
+Export-ModuleMember -Function 'Get-NvmRoot', 'Get-NvmGlobalPackage'

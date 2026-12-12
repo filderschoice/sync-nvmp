@@ -52,3 +52,52 @@ Describe 'Get-NvmRoot' {
 
     $env:NVM_HOME = $saved
 }
+
+Describe 'Get-NvmGlobalPackage' {
+    function New-Pkg($dir, $json) {
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        if ($json) { Set-Content -LiteralPath (Join-Path $dir 'package.json') -Value $json -Encoding UTF8 }
+    }
+
+    $root = Join-Path $TestDrive 'nvm'
+    $mods = Join-Path $root 'v18.0.0\node_modules'
+    New-Pkg (Join-Path $mods 'npm') '{"name":"npm","version":"8.6.0"}'
+    New-Pkg (Join-Path $mods 'typescript') '{"name":"typescript","version":"5.0.0"}'
+    New-Pkg (Join-Path $mods '@angular\cli') '{"name":"@angular/cli","version":"17.1.2"}'
+    New-Pkg (Join-Path $mods 'broken') $null
+    New-Pkg (Join-Path $mods '.bin') $null
+    New-Pkg (Join-Path $TestDrive 'linksrc') '{"name":"my-linked","version":"0.0.1"}'
+    New-Item -ItemType Junction -Path (Join-Path $mods 'my-linked') -Value (Join-Path $TestDrive 'linksrc') | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $root 'v20.0.0') -Force | Out-Null
+
+    $result = @(Get-NvmGlobalPackage -Version '18.0.0' -Root $root -WarningAction SilentlyContinue)
+
+    It '通常パッケージを名前とバージョン付きで返す' {
+        ($result | Where-Object Name -eq 'typescript').Version | Should Be '5.0.0'
+        ($result | Where-Object Name -eq 'npm').Version | Should Be '8.6.0'
+    }
+    It 'スコープ付きパッケージを @scope/name で返す' {
+        ($result | Where-Object Name -eq '@angular/cli').Version | Should Be '17.1.2'
+    }
+    It 'package.json 欠落と .bin は除く' {
+        @($result | Where-Object { $_.Name -eq 'broken' -or $_.Name -eq '.bin' }).Count | Should Be 0
+        $result.Count | Should Be 4
+    }
+    It 'package.json 欠落は警告する' {
+        $w = Get-NvmGlobalPackage -Version '18.0.0' -Root $root 3>&1 | Where-Object { $_ -is [System.Management.Automation.WarningRecord] }
+        @($w).Count | Should Be 1
+    }
+    It 'リンクは IsLink = true、通常は false' {
+        ($result | Where-Object Name -eq 'my-linked').IsLink | Should Be $true
+        ($result | Where-Object Name -eq 'typescript').IsLink | Should Be $false
+    }
+    It '先頭に v を付けた指定も受け付ける' {
+        @(Get-NvmGlobalPackage -Version 'v18.0.0' -Root $root -WarningAction SilentlyContinue).Count | Should Be 4
+    }
+    It 'node_modules が無いバージョンは空' {
+        @(Get-NvmGlobalPackage -Version '20.0.0' -Root $root).Count | Should Be 0
+    }
+    It '存在しないバージョンはエラー' {
+        { Get-NvmGlobalPackage -Version '99.0.0' -Root $root } | Should Throw
+    }
+}

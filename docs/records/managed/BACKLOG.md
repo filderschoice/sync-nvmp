@@ -80,28 +80,11 @@
   完了条件: >-
     npm 起動をモックした Pester 3.4 のテスト（差分計算、既定と追加の除外、-PreserveVersion、-WhatIf で
     npm を呼ばない、From と To の検証）が Invoke-Pester -Path tests -EnableExit で全件成功する
-  依存:
-    - BL-003
+  依存: []
   根拠: >-
     既定を最新版の再インストールにしたのは nvm（Unix 版）の reinstall-packages と同じ挙動で、メジャー更新時の
     非互換を避けやすいため。同期先の npm をパスで直接起動するのは nvm use（管理者権限）を避けるため。
     いずれも利用者のローカル環境内で完結し、安全性に影響しない既定値
-- id: BL-003
-  区分: 機能追加
-  タスク内容: >-
-    Get-NvmGlobalPackage -Version <ver> を実装する。nvm のルート配下の v<ver>\node_modules を走査し、
-    通常パッケージと @scope 配下のパッケージの package.json から名前とバージョンを読む。
-    npm link 由来のリンク（ジャンクション・シンボリックリンク）は IsLink を付けて返し、同期対象にはしない
-  優先度: P1
-  状態: 未着手
-  担当: AIエージェント
-  完了条件: >-
-    TestDrive 上の疑似ディレクトリ（通常・スコープ付き・package.json 欠落・存在しないバージョン）を使った
-    Pester 3.4 のテストが Invoke-Pester -Path tests -EnableExit で全件成功する
-  依存: []
-  根拠: >-
-    npm ls -g の実行ではなくディレクトリ走査を既定にした。非アクティブなバージョンでも npm を起動せずに読め、
-    テストを外部プロセス無しで書けるため。読み取りのみで安全性に影響しない
 - id: BL-001
   区分: 品質ゲート
   タスク内容: >-

@@ -26,8 +26,11 @@
   外部プロセス起動の唯一の入口で、戻り値は `[pscustomobject]@{ ExitCode; Output }`。`Invoke-NpmExe` は
   `<NodeHome>\node.exe` と `<NodeHome>\node_modules\npm\bin\npm-cli.js` を直接起動し、`nvm use` を要さない。
   両関数は内部関数（非公開）で、テストは `InModuleScope` 内で `Mock` する。
-- R-03 一覧取得（未実装 BL-003）: `Get-NvmGlobalPackage -Version` は `v<ver>\node_modules` を走査して
-  名前とバージョンを返す（スコープ付き対応、リンクは `IsLink` 付きで同期対象外）。
+- R-03 一覧取得（実装済み）: `Get-NvmGlobalPackage -Version <ver> [-Root]` は `v<ver>\node_modules` を走査し、
+  `Name`・`Version`・`IsLink`・`Path` を返す。`@scope` 配下は `@scope/name`、`.` 始まりのディレクトリは除外、
+  package.json が無い・読めないものは警告して除く。ジャンクション・シンボリックリンク（ReparsePoint）は
+  `IsLink = $true` で返し同期対象にしない。バージョンは先頭の `v` 付きでも可。未インストールのバージョンはエラー、
+  node_modules が無ければ空。
 - R-04 同期（未実装 BL-004・BL-005）: `Sync-NvmPackage -From -To` は差分を `npm install -g` で入れる。
   既定は最新版（パッケージ名のみ）、`-PreserveVersion` で `name@version`。既定の除外は `npm` と `corepack`
   （`-Exclude` で追加）。`-WhatIf` 対応。パッケージ単位の失敗は継続し、結果オブジェクト
