@@ -4,6 +4,7 @@
 
 ## 2026-12-14
 
+- 公開前の判断を反映した。履歴は書き換えず、全コミットの author のメールが履歴から見える状態をユーザーが了承して「そのまま公開」とした（BL-022）。
 - psd1 へ公開用のメタデータ（Author・Copyright・Tags・LicenseUri・ProjectUri）を追加し、Test-ModuleManifest のテストを追加した（BL-025）。
 - SECURITY.md を追加し（脆弱性は Private vulnerability reporting で報告、対象は最新の main）、README へ「サポート・脆弱性の報告」の節を設けた（BL-026）。
 - LICENSE（MIT、Copyright (c) 2026 filderschoice）を追加し、README へライセンスの節を設けた（BL-024）。
