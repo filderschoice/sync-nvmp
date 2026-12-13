@@ -3,9 +3,19 @@
 nvm-windows で `nvm install` により別バージョンの Node.js を入れたとき、元のバージョンへ入れていた
 グローバル npm パッケージを新しいバージョンへ同期する PowerShell モジュールです。
 
-- 対象: Windows PowerShell 5.1 互換、nvm-windows
-- 実機の nvm-windows での動作確認は未実施です（人手検証として BACKLOG の BL-008・BL-013・BL-017 で管理）。
-  単体テストは nvm と npm をモックしています。
+- 対象: Windows PowerShell 5.1 以上、nvm-windows
+- 動作確認は nvm-windows 1.2.2 のみです。nvm-sh・fnm・Volta など nvm-windows 以外のバージョン管理ツールは対象外です。
+- 実機の nvm-windows 1.2.2 では、パッケージの同期、`-WhatIf`、失敗時の継続、npmrc のコピー、corepack の再適用、
+  `-SyncNpmVersion` を確認済みです（BL-008・BL-013）。`scripts\install.ps1` の実機確認は一部のみで、
+  残りは人手検証として BACKLOG の BL-017 で管理しています。単体テストは nvm と npm をモックしています。
+
+## 前提
+
+- nvm-windows がインストール済みで、`nvm` コマンドが PATH で解決できること。`nvmsync install` は `nvm` コマンドが無いと
+  「nvm コマンドが見つかりません」で止まります。
+- `Sync-NvmPackage` と `Get-NvmGlobalPackage` は `nvm` コマンドを呼ばず、環境変数 `NVM_HOME` または `-Root` で指す
+  ディレクトリがあれば動きます（どちらも無いときだけ `nvm root` を呼びます）。ただし同期先には `node.exe` と npm が必要です。
+- Windows PowerShell 5.1 以上。
 
 ## 導入
 

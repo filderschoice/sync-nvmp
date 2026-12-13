@@ -6,26 +6,6 @@
 <!-- COPILOT_RECORDS:BEGIN -->
 
 ```yaml
-- id: BL-020
-  区分: 品質ゲート
-  タスク内容: >-
-    README.md へ、本ツールを使うための前提を追記する。現状の README は導入手順から始まり、前提が書かれていない。
-    追記する内容は次のとおり。nvm-windows がインストール済みで nvm コマンドが PATH で解決できること
-    （nvmsync install は nvm コマンドが無いと「nvm コマンドが見つかりません」で止まる。Sync-NvmPackage と Get-NvmGlobalPackage は
-    nvm コマンドを呼ばず NVM_HOME か -Root で指すディレクトリがあれば動くが、同期先に node と npm が必要）、
-    動作確認した nvm-windows のバージョンは 1.2.2 のみであること、nvm-sh・fnm・Volta など nvm-windows 以外は対象外であること、
-    Windows PowerShell 5.1 以上であること。あわせて README 7 行目の「実機の nvm-windows での動作確認は未実施です
-    （BL-008・BL-013・BL-017）」は、BL-008・BL-013 が確認済みで BL-017 のみが一部未確認になっているため、現状に合わせて直す。
-  優先度: P3
-  状態: 未着手
-  担当: AIエージェント
-  完了条件: >-
-    README.md に前提（nvm-windows のインストール、PATH、確認済みバージョン、対象外の nvm、PowerShell の版）が書かれ、
-    実機確認の状況の記述が BACKLOG の現状と一致していること。markdownlint と validate-records が成功すること
-  依存: []
-  根拠: >-
-    ユーザーが「前提の nvm はインストール済みでないとこのツールは稼働しないか」と確認した際に、README に前提の記載が
-    無いことが分かったため起票。コード修正を伴わないドキュメントの変更のため区分は品質ゲートとし、優先度は既定で P3 とした
 - id: BL-017
   区分: 人手検証
   タスク内容: >-
