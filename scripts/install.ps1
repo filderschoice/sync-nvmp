@@ -8,11 +8,18 @@ param(
     [string]$ModulesRoot,
     [switch]$Copy,
     [switch]$Force,
-    [string]$SourcePath = (Join-Path $PSScriptRoot '..\src\NvmPackageSync')
+    [string]$SourcePath
 )
 
 $ErrorActionPreference = 'Stop'
 $moduleName = 'NvmPackageSync'
+
+# 既定値は param ブロックではなくここで解決する。Windows PowerShell 5.1 の `powershell -File` では、
+# param の既定値の評価時点で $PSScriptRoot が空になり Join-Path が失敗するため。
+if ([string]::IsNullOrWhiteSpace($SourcePath)) {
+    $scriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
+    $SourcePath = Join-Path $scriptDir '..\src\NvmPackageSync'
+}
 
 if (-not (Test-Path -LiteralPath (Join-Path $SourcePath "$moduleName.psd1") -PathType Leaf)) {
     throw "モジュールが見つかりません: $SourcePath（$moduleName.psd1 がありません）"

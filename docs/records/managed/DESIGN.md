@@ -96,6 +96,8 @@
   ジャンクションは `Directory.Delete(path, $false)` でリンクだけを削除しリンク先を消さない）。`-WhatIf` では何も変更しない。
   `-ModulesRoot`（配置先を1か所へ差し替え。テスト用。最初に `$PSCmdlet.GetUnresolvedProviderPathFromPSPath` で絶対パス化し、
   .NET のカレントディレクトリ基準とのずれを防ぐ）と `-SourcePath`（モジュールの元の差し替え。テスト用）を持つ。
+  `-SourcePath` の既定値は param ではなく本体で `$PSScriptRoot`（空なら `$MyInvocation.MyCommand.Path` の親）から解決する
+  （5.1 の `powershell -File` では param の既定値の評価時に `$PSScriptRoot` が空になるため。BL-021）。
   モジュールの元に `NvmPackageSync.psd1` が無ければエラー。配置先がモジュールの元と同一または包含関係ならエラー。結果は
   `Path`・`Mode`・`Status`（`Installed`・`Replaced`・`Skipped`・`WhatIf`）・`Message` を出力する。
   `scripts\uninstall.ps1`（SupportsShouldProcess、`-ModulesRoot`）は `WindowsPowerShell\Modules` と `PowerShell\Modules` の両方を

@@ -6,6 +6,30 @@
 <!-- COPILOT_RECORDS:BEGIN -->
 
 ```yaml
+- date: 2026-12-13 23:59
+  summary: install.ps1 が Windows PowerShell 5.1 の powershell -File で失敗する不具合を修正
+  details:
+    変更内容: >-
+      param ブロックの既定値 (Join-Path $PSScriptRoot ...) が、5.1 の powershell -File では $PSScriptRoot が空のため
+      「引数が空の文字列」で失敗していた。-SourcePath の既定値を param から外し、本体で未指定のときに $PSScriptRoot
+      （空なら $MyInvocation.MyCommand.Path の親）から解決するようにした。-SourcePath の外部仕様は不変。
+      uninstall.ps1 は $PSScriptRoot を使わず影響なし。check-powershell-syntax.ps1 は同じ書き方だが powershell -File で動作を確認済み
+      （CmdletBinding が無い）。回帰テストとして powershell.exe -File の子プロセスで -ModulesRoot を TestDrive へ向けた
+      配置（-Copy）と -WhatIf の2件を追加。実環境の Modules は変更していない
+    変更ファイル:
+      - scripts/install.ps1
+      - tests/NvmPackageSync.Tests.ps1
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+      - CHANGELOG.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート（構文検査、Invoke-Pester -Path tests -EnableExit、markdownlint-cli2、
+      validate-records.py、scan-secrets.py）。脆弱性チェックは対象外。README の powershell -File ... install.ps1 -WhatIf を実行
+    検証結果: >-
+      成功 - 構文検査エラー0、Pester 100件中100件成功、markdownlint・validate-records・scan-secrets 合格。
+      README のコマンドが 5.1 で成功（-WhatIf で変更なし）
+    関連ID:
+      - BL-021
 - date: 2026-12-13 15:30
   summary: install.ps1 の復元失敗・退避削除失敗の扱いとテストを修正
   details:

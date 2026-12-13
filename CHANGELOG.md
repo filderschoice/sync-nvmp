@@ -4,6 +4,8 @@
 
 ## 2026-12-13
 
+- install.ps1 が Windows PowerShell 5.1 の `powershell -File` で「引数が空の文字列」により失敗する不具合を修正した。
+  -SourcePath の既定値を param から本体へ移し、`powershell.exe -File` での回帰テストを追加した（BL-021）。
 - BL-017 を BACKLOG から削除した。未確認だった3項目（実際の git pull の反映、-Force の復元失敗・退避削除失敗の警告表示、
   MyDocuments がリダイレクトされた環境での配置先）は、ユーザー判断により管理対象から外した（確認済みとは扱わない）。
   DESIGN.md へ「未確認」として残し、README へ既知の制約として追記した。
