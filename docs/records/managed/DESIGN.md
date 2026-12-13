@@ -30,7 +30,12 @@
   3関数は内部関数（非公開）で、テストは `InModuleScope` 内で `Mock` する。呼び出し元が
   `$ErrorActionPreference = 'Stop'` でも native の stderr で終了エラー化しないよう、関数内で `Continue` にして終了コードで判定する
   （`Invoke-NvmExe` は偽の nvm.cmd でテスト済み。2026-12-13 の実機確認（BL-013）で、`Invoke-NvmExe` の `nvm install`、`Invoke-NpmExe` の
-  `npm install -g` と `npm@<ver>` の実行、`Invoke-CorepackExe` の `corepack enable` が実プロセスとして動作した。逆方向の同期は未確認）。
+  `npm install -g` と `npm@<ver>` の実行、`Invoke-CorepackExe` の `corepack enable` が実プロセスとして動作した。
+  同日の BL-008 の実機確認で、`nvmsync install 22.24.0 -From 24.18.0 -SkipNpmrc -SkipCorepack` により
+  パッケージ（@anthropic-ai/claude-code）が新版へ再インストールされ、存在しない名前のダミーパッケージ（package.json のみ）を旧版へ置いても
+  そのダミーは Failed（終了コード1）、claude-code は Installed となり同期が継続し、要約に Failed 1 が出ることを確認した。
+  ダミーが名前順で先頭になる場合（スコープ付きの名前）でも同期は継続し、最後に失敗件数のエラーを出して終了した。
+  逆方向の同期（旧版が新版より新しい場合）は、ユーザーが「逆方向の同期はないので完了としてよい」と判断したため確認対象外）。
 - R-03 一覧取得（実装済み）: `Get-NvmGlobalPackage -Version <ver> [-Root]` は `v<ver>\node_modules` を走査し、
   `Name`・`Version`・`IsLink`・`Path` を返す。`@scope` 配下は `@scope/name`、`.` 始まりのディレクトリは除外、
   package.json が無い・読めないものは警告して除く。ジャンクション・シンボリックリンク（ReparsePoint）は
@@ -124,7 +129,7 @@
   実行は `Invoke-Pester -Path tests -EnableExit`。
 - 品質ゲートの PowerShell 向け定義は確定済み（CLAUDE.md の品質ゲート定義）。構文検査（`scripts/check-powershell-syntax.ps1`。
   対象ファイルが0件または構文エラーがあれば終了コード1）、Pester 3.4、脆弱性チェックは依存が無いため対象外。
-- 実機確認は人手検証（BL-008・BL-017。BL-013 は 2026-12-13 に確認済み、BL-008 は失敗継続のみ未確認）。インストール関連のテストは `-ModulesRoot` で一時ディレクトリへ向け、
+- 実機確認は人手検証（BL-017。BL-013・BL-008 は 2026-12-13 に確認済みで、BL-008 の逆方向の同期はユーザー判断により対象外）。インストール関連のテストは `-ModulesRoot` で一時ディレクトリへ向け、
   実環境の Modules や `$PROFILE` を触らない。
 
 ## エージェント実装指示
