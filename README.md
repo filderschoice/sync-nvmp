@@ -6,8 +6,9 @@ nvm-windows で `nvm install` により別バージョンの Node.js を入れ�
 - 対象: Windows PowerShell 5.1 以上、nvm-windows
 - 動作確認は nvm-windows 1.2.2 のみです。nvm-sh・fnm・Volta など nvm-windows 以外のバージョン管理ツールは対象外です。
 - 実機の nvm-windows 1.2.2 では、パッケージの同期、`-WhatIf`、失敗時の継続、npmrc のコピー、corepack の再適用、
-  `-SyncNpmVersion` を確認済みです（BL-008・BL-013）。`scripts\install.ps1` の実機確認は一部のみで、
-  残りは人手検証として BACKLOG の BL-017 で管理しています。単体テストは nvm と npm をモックしています。
+  `-SyncNpmVersion` を確認済みです（BL-008・BL-013）。`scripts\install.ps1`・`scripts\uninstall.ps1` も、
+  PowerShell 7.7.1 と 5.1 で自動読み込み、非上書き、`-Force` による置き換え、`-WhatIf`、解除を確認済みです（BL-017）。
+  単体テストは nvm と npm をモックしています。
 
 ## 前提
 
@@ -16,6 +17,14 @@ nvm-windows で `nvm install` により別バージョンの Node.js を入れ�
 - `Sync-NvmPackage` と `Get-NvmGlobalPackage` は `nvm` コマンドを呼ばず、環境変数 `NVM_HOME` または `-Root` で指す
   ディレクトリがあれば動きます（どちらも無いときだけ `nvm root` を呼びます）。ただし同期先には `node.exe` と npm が必要です。
 - Windows PowerShell 5.1 以上。
+
+### 既知の制約（未確認の項目）
+
+次は実機で未確認です。ユーザー判断により BACKLOG の管理対象から外しており、実機で問題に気づいたときに起票します。
+
+- `install.ps1` の既定のジャンクション配置で、実際の `git pull` による更新が反映されること
+- `-Force` による置き換えで、復元に失敗したとき・退避の削除に失敗したときの警告表示
+- `MyDocuments` が OneDrive などでリダイレクトされた環境での配置先
 
 ## 導入
 
