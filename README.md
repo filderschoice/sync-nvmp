@@ -10,6 +10,9 @@ nvm-windows で `nvm install` により別バージョンの Node.js を入れ�
   PowerShell 7.7.1 と 5.1 で自動読み込み、非上書き、`-Force` による置き換え、`-WhatIf`、解除を確認済みです（BL-017）。
   単体テストは nvm と npm をモックしています。
 
+> このリポジトリの `CLAUDE.md`・`rules/`・`.claude/`・`.github/`・`templates/`・`docs/guidelines/` などは、
+> リポジトリを開発するための規約・設定で、モジュールの利用には不要です。ライセンス（MIT）は、これらを含むリポジトリ全体に適用されます。
+
 ## 前提
 
 - nvm-windows がインストール済みで、`nvm` コマンドが PATH で解決できること。`nvmsync install` は `nvm` コマンドが無いと
