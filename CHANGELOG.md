@@ -4,6 +4,22 @@
 
 ## 2026-12-14
 
+- README の英語版（README.en.md）を追加し、README.md との相互リンクを冒頭に置いた（BL-029）。GitHub には言語の自動切り替えが無いため、
+  README.md（日本語）を既定のまま残し、英語版は別ファイルとした。英語版は README.md と同じ事実を訳したもので、他の文書の英訳は対象外とした。
+- GitHub 上の設定の確認（BL-027）の結果を記録し、BL-027 を削除した。リポジトリはユーザーが public に切り替え済みで、
+  ユーザーの指示によりエージェントが gh で次を設定・確認した。
+  - About の説明文とトピック（powershell、nvm-windows、npm、nodejs、windows）を設定した。
+  - Issues は有効のまま、Discussions と Wiki は無効のままで、いずれも変更していない（ユーザーが個別に判断したものではない）。
+  - main のブランチ保護を設定した。PR 必須（必要な承認数 0）、コードオーナー必須レビューは無効、force push と削除は禁止、
+    管理者には強制しない、ステータスチェックの必須化なし（CI が無いため）。private のときは GitHub Pro が必要で設定できず、
+    public 化後に設定した。
+  - Secret scanning、push protection、Private vulnerability reporting を有効にした（これらも private のままでは設定できず、
+    public 化後に有効化した）。
+  - Dependabot alerts は、依存パッケージが無いため設定していない（任意）。
+  - アカウントのメール設定（Keep my email addresses private、公開メールを含む push の拒否）は、ユーザーが「不要」と判断した
+    （実メールのまま運用する。履歴をそのまま公開する判断（BL-022）と一貫）。
+  - public 化後に gh で、ライセンスが MIT と検出されることと、セキュリティポリシー（SECURITY.md）が検出されることを確認した。
+    README・LICENSE・SECURITY.md の画面での目視は未確認。
 - README.md を、GitHub Releases の zip で配布する前提の構成へ作り直した（前提、インストール、使い方、更新とアンインストール、
   開発者向け、動作確認の状況と既知の制約、ライセンス、サポート）。配布物はタグごとの Releases の zip（専用のパッケージ作成の仕組みは
   追加しない）とし、導入は `install.ps1 -Copy`、更新は `-Copy -Force` の再実行を案内する。`git clone` での利用は開発者向けとした（BL-028）。
