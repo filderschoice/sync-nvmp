@@ -4,6 +4,8 @@
 
 ## 2026-12-14
 
+- README の英語版（README.en.md）を追加し、README.md との相互リンクを冒頭に置いた（BL-029）。GitHub には言語の自動切り替えが無いため、
+  README.md（日本語）を既定のまま残し、英語版は別ファイルとした。英語版は README.md と同じ事実を訳したもので、他の文書の英訳は対象外とした。
 - GitHub 上の設定の確認（BL-027）の結果を記録し、BL-027 を削除した。リポジトリはユーザーが public に切り替え済みで、
   ユーザーの指示によりエージェントが gh で次を設定・確認した。
   - About の説明文とトピック（powershell、nvm-windows、npm、nodejs、windows）を設定した。

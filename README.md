@@ -1,5 +1,7 @@
 # NvmPackageSync
 
+[English](README.en.md)
+
 nvm-windows で `nvm install` により別バージョンの Node.js を入れたとき、元のバージョンへ入れていた
 グローバル npm パッケージを新しいバージョンへ同期する PowerShell モジュールです。
 
