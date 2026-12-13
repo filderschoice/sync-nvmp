@@ -6,6 +6,27 @@
 <!-- COPILOT_RECORDS:BEGIN -->
 
 ```yaml
+- date: 2026-12-14 00:12
+  summary: psd1 に公開用のメタデータを追加しマニフェストのテストを追加
+  details:
+    変更内容: >-
+      NvmPackageSync.psd1 の Author を filderschoice へ、Copyright を (c) 2026 filderschoice として追加し、
+      PrivateData.PSData へ Tags（nvm・nvm-windows・npm・node・Windows）・LicenseUri・ProjectUri を追加した。
+      ModuleVersion と公開範囲（FunctionsToExport・AliasesToExport）は変更していない。UTF-8 BOM は一重のまま。
+      Test-ModuleManifest の成功、版、Author・Copyright・LicenseUri・ProjectUri・Tags、公開する関数とエイリアスを確かめるテストを3件追加
+    変更ファイル:
+      - src/NvmPackageSync/NvmPackageSync.psd1
+      - tests/NvmPackageSync.Tests.ps1
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/BACKLOG.md
+      - docs/records/managed/EXECUTE.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート（構文検査、Invoke-Pester -Path tests -EnableExit、markdownlint-cli2、
+      validate-records.py、scan-secrets.py）。脆弱性チェックは対象外
+    検証結果: >-
+      成功 - 構文検査エラー0、Pester 103件中103件成功、markdownlint・validate-records・scan-secrets 合格
+    関連ID:
+      - BL-025
 - date: 2026-12-13 23:59
   summary: install.ps1 が Windows PowerShell 5.1 の powershell -File で失敗する不具合を修正
   details:

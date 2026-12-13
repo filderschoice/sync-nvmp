@@ -2,6 +2,25 @@
 
 このリポジトリの主要な変更は本ファイルに記録します。
 
+## 2026-12-14
+
+- README.md を、GitHub Releases の zip で配布する前提の構成へ作り直した（前提、インストール、使い方、更新とアンインストール、
+  開発者向け、動作確認の状況と既知の制約、ライセンス、サポート）。配布物はタグごとの Releases の zip（専用のパッケージ作成の仕組みは
+  追加しない）とし、導入は `install.ps1 -Copy`、更新は `-Copy -Force` の再実行を案内する。`git clone` での利用は開発者向けとした（BL-028）。
+- CONTRIBUTING.local.md へ、1名兼任のレビューは自己確認で代えることと、作成者本人の承認が数えられないためコードオーナーのレビュー必須は
+  有効にしないか管理者バイパスを使うことを追記した。BL-027 の (4) にも同じ注意を足した。
+- 公開前の判断を反映した。履歴は書き換えず、全コミットの author のメールが履歴から見える状態をユーザーが了承して「そのまま公開」とした（BL-022）。
+- 規約類（CLAUDE.md・rules・.claude・.github など）は個人運用に合わせて整えた（BL-023）。CODEOWNERS の担当を GitHub ユーザー名へ置き換え、
+  レビュー責任者の読み替えと規定ブランチ等を CONTRIBUTING.local.md へ新設し、README へ「規約類は開発用で利用には不要」と明記した。
+  CONTRIBUTING.md と rules の本文は変更していない。
+- psd1 へ公開用のメタデータ（Author・Copyright・Tags・LicenseUri・ProjectUri）を追加し、Test-ModuleManifest のテストを追加した（BL-025）。
+- SECURITY.md を追加し（脆弱性は Private vulnerability reporting で報告、対象は最新の main）、README へ「サポート・脆弱性の報告」の節を設けた（BL-026）。
+- LICENSE（MIT、Copyright (c) 2026 filderschoice）を追加し、README へライセンスの節を設けた（BL-024）。
+- リポジトリの public 化に向けた準備を調査し、BACKLOG へ BL-022〜BL-027 を起票した。コミットの author のメールの公開（BL-022）と、
+  エージェント規約・ガバナンス文書・CODEOWNERS のプレースホルダの扱い（BL-023）は要確認、LICENSE（MIT）と README のライセンス節（BL-024）、
+  psd1 の公開用メタデータ（BL-025）、SECURITY.md（BL-026）は実装タスク、GitHub 上の設定（BL-027）は人手検証とした。
+  全履歴の秘密情報スキャンは検出なしだった。
+
 ## 2026-12-13
 
 - install.ps1 が Windows PowerShell 5.1 の `powershell -File` で「引数が空の文字列」により失敗する不具合を修正した。

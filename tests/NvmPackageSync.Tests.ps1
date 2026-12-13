@@ -13,6 +13,28 @@ Describe 'モジュールの読み込み' {
     }
 }
 
+Describe 'モジュールマニフェスト' {
+    $manifest = Join-Path $PSScriptRoot '..\src\NvmPackageSync\NvmPackageSync.psd1'
+    It 'Test-ModuleManifest が成功し版は 0.1.0 のまま' {
+        $m = Test-ModuleManifest -Path $manifest -ErrorAction Stop
+        $m.Version.ToString() | Should Be '0.1.0'
+    }
+    It 'Author・Copyright・LicenseUri・ProjectUri・Tags が公開用の値になっている' {
+        $m = Test-ModuleManifest -Path $manifest -ErrorAction Stop
+        $m.Author | Should Be 'filderschoice'
+        $m.Copyright | Should Be '(c) 2026 filderschoice'
+        $m.PrivateData.PSData.LicenseUri | Should Be 'https://github.com/filderschoice/sync-nvmp/blob/main/LICENSE'
+        $m.PrivateData.PSData.ProjectUri | Should Be 'https://github.com/filderschoice/sync-nvmp'
+        @($m.PrivateData.PSData.Tags | Where-Object { $_ -match '\s' }).Count | Should Be 0
+        @($m.PrivateData.PSData.Tags).Count | Should BeGreaterThan 0
+    }
+    It '公開する関数とエイリアスは変わらない' {
+        $m = Test-ModuleManifest -Path $manifest -ErrorAction Stop
+        (@($m.ExportedFunctions.Keys) | Sort-Object) -join ',' | Should Be 'Get-NvmGlobalPackage,Get-NvmRoot,Invoke-NvmSync,Sync-NvmPackage'
+        (@($m.ExportedAliases.Keys) | Sort-Object) -join ',' | Should Be 'nvmsync'
+    }
+}
+
 Describe 'Get-NvmRoot' {
     $saved = $env:NVM_HOME
 

@@ -113,6 +113,9 @@
 ## 設計方針
 
 - 1ファイルのモジュール（`NvmPackageSync.psm1`）。公開関数は `FunctionsToExport` と `Export-ModuleMember` の双方で絞る。
+  マニフェスト（`NvmPackageSync.psd1`）は公開用のメタデータを持つ（Author `filderschoice`、Copyright `(c) 2026 filderschoice`、
+  `PrivateData.PSData` の Tags・LicenseUri・ProjectUri。`ModuleVersion` は 0.1.0）。ライセンスは MIT（リポジトリ直下の `LICENSE`）。
+  PowerShell Gallery への公開は行わない。`Test-ModuleManifest` の成功と上記の値は単体テストで検証する。
 - 一覧取得は `npm ls -g` ではなくディレクトリ走査（非アクティブなバージョンでも npm 無しで読める）。
 - 既定を最新版の再インストールにするのは Unix 版 nvm の `reinstall-packages` と同じ挙動で、メジャー更新時の非互換を避けるため。
 

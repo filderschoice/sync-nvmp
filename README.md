@@ -3,74 +3,65 @@
 nvm-windows で `nvm install` により別バージョンの Node.js を入れたとき、元のバージョンへ入れていた
 グローバル npm パッケージを新しいバージョンへ同期する PowerShell モジュールです。
 
-- 対象: Windows PowerShell 5.1 以上、nvm-windows
-- 動作確認は nvm-windows 1.2.2 のみです。nvm-sh・fnm・Volta など nvm-windows 以外のバージョン管理ツールは対象外です。
-- 実機の nvm-windows 1.2.2 では、パッケージの同期、`-WhatIf`、失敗時の継続、npmrc のコピー、corepack の再適用、
-  `-SyncNpmVersion` を確認済みです（BL-008・BL-013）。`scripts\install.ps1`・`scripts\uninstall.ps1` も、
-  PowerShell 7.7.1 と 5.1 で自動読み込み、非上書き、`-Force` による置き換え、`-WhatIf`、解除を確認済みです（BL-017）。
-  単体テストは nvm と npm をモックしています。
+できること:
+
+- `nvmsync install <バージョン>` で、`nvm install` の成功後に、元のバージョンのグローバル npm パッケージを新しいバージョンへ入れます。
+- グローバル npmrc のコピー、corepack（yarn・pnpm）の再適用、npm 自体のバージョン追従（任意）も行えます。
+- `-WhatIf` で、何も変更せずに実行内容だけを確認できます。
 
 ## 前提
 
+- Windows PowerShell 5.1 以上
 - nvm-windows がインストール済みで、`nvm` コマンドが PATH で解決できること。`nvmsync install` は `nvm` コマンドが無いと
-  「nvm コマンドが見つかりません」で止まります。
+  「nvm コマンドが見つかりません」で止まります。nvm-sh・fnm・Volta など nvm-windows 以外は対象外です。
 - `Sync-NvmPackage` と `Get-NvmGlobalPackage` は `nvm` コマンドを呼ばず、環境変数 `NVM_HOME` または `-Root` で指す
   ディレクトリがあれば動きます（どちらも無いときだけ `nvm root` を呼びます）。ただし同期先には `node.exe` と npm が必要です。
-- Windows PowerShell 5.1 以上。
+- 管理者権限は不要です。
 
-### 既知の制約（未確認の項目）
+## インストール
 
-次は実機で未確認です。ユーザー判断により BACKLOG の管理対象から外しており、実機で問題に気づいたときに起票します。
+GitHub Releases で配布する zip から導入します。
 
-- `install.ps1` の既定のジャンクション配置で、実際の `git pull` による更新が反映されること
-- `-Force` による置き換えで、復元に失敗したとき・退避の削除に失敗したときの警告表示
-- `MyDocuments` が OneDrive などでリダイレクトされた環境での配置先
+1. [Releases](https://github.com/filderschoice/sync-nvmp/releases) から、使いたい版の zip（Source code (zip)）をダウンロードします。
+2. 展開する前に、ダウンロードした zip のブロックを解除します（ブラウザ経由のファイルには入手元の印が付くため）。
 
-## 導入
+   ```powershell
+   Unblock-File <ダウンロードした zip のパス>
+   ```
 
-### 推奨: install.ps1 で自動読み込みにする
+3. zip を任意のフォルダーへ展開します。
+4. 展開したフォルダーの `scripts\install.ps1` を `-Copy` 付きで実行します。
 
-リポジトリを取得し、`scripts\install.ps1` を実行します。モジュールが利用者単位の Modules ディレクトリへ配置され、
-以後は `Import-Module` なしで `nvmsync` を打つだけで自動的に読み込まれます（新しいセッションから有効）。
-管理者権限は不要です。
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File <展開先>\scripts\install.ps1 -Copy
+   ```
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File <リポジトリのパス>\scripts\install.ps1
-```
+5. 新しい PowerShell を開くと、`Import-Module` なしで `nvmsync` が使えます。
 
-- 配置先は `Documents\WindowsPowerShell\Modules\NvmPackageSync`（`pwsh` がある環境、または
-  `Documents\PowerShell\Modules` が既にある環境では `Documents\PowerShell\Modules\NvmPackageSync` も）です。
-- 既定はリポジトリの `src\NvmPackageSync` へのジャンクションで、`git pull` による更新がそのまま反映されます。
-  リポジトリを移動・削除するとリンクが切れます。独立したコピーにするには `-Copy` を付けます
-  （コピー版の更新は `-Force -Copy` での再実行が必要です）。
-- 既にインストールされている場合は上書きせず警告します。置き換えるには `-Force` を付けます。
-  置き換えは旧版を退避してから配置し、失敗したときは旧版へ戻します。戻せなかった場合は退避先のパスを警告します
-  （配置に成功しても退避を削除できなければ、同じく警告して続行します）。`NvmPackageSync.psd1` が無いディレクトリや通常ファイルは
-  `-Force` でも置き換えません（`Skipped`）。リンク先に psd1 があるジャンクションを `-Force` で置き換えると、リンクだけが
-  差し替わりリンク先は残ります。
-- `-WhatIf` を付けると何も変更せず、配置の予定だけを表示します。
-- 取り除くには `scripts\uninstall.ps1`（`-WhatIf` 対応）を実行します。ジャンクションはリンクだけを削除し、
-  リポジトリ側のファイルは消えません。
+`-Copy` は、モジュールを利用者単位の Modules ディレクトリへコピーします。展開したフォルダーは、インストール後に削除しても動きます。
 
-### 代替: 手動で読み込む
-
-自動読み込みにせず、必要なセッションだけで読み込む場合は次のとおりです。
+- 配置先は `Documents\WindowsPowerShell\Modules\NvmPackageSync` です。`pwsh` がある環境、または
+  `Documents\PowerShell\Modules` が既にある環境では、`Documents\PowerShell\Modules\NvmPackageSync` にも配置します。
+- 既にインストールされている場合は上書きせず警告します（更新は次の「更新とアンインストール」を参照）。
+- `-WhatIf` を付けると、何も変更せず配置の予定だけを表示します。
 
 ```powershell
-Import-Module <リポジトリのパス>\src\NvmPackageSync\NvmPackageSync.psd1
+powershell -NoProfile -ExecutionPolicy Bypass -File <展開先>\scripts\install.ps1 -Copy -WhatIf
 ```
-
-毎回読み込むには、PowerShell のプロファイル（`$PROFILE`）へ同じ行を追記します。
-
-```powershell
-Add-Content -Path $PROFILE -Value 'Import-Module <リポジトリのパス>\src\NvmPackageSync\NvmPackageSync.psd1'
-```
-
-`$PROFILE` が存在しない場合は、先に `New-Item -ItemType File -Path $PROFILE -Force` で作成してください。
-
-nvm のルートは環境変数 `NVM_HOME` を優先し、無ければ `nvm root` の出力から解決します。
 
 ## 使い方
+
+`nvmsync install` が基本のコマンドです。オプションの一覧は次のとおりです。
+
+| オプション | 対象 | 内容 |
+| --- | --- | --- |
+| `-From <バージョン>` | `nvmsync install`、`Sync-NvmPackage` | 同期元を指定します。`nvmsync install` の既定は `nvm current` です |
+| `-WhatIf` | すべて | 何も変更せず、実行内容だけを表示します |
+| `-Exclude <名前>` | 同期 | 同期しないパッケージ名を追加します |
+| `-PreserveVersion` | 同期 | `name@version` で入れます（既定は最新版） |
+| `-SkipNpmrc` | 同期 | グローバル npmrc をコピーしません |
+| `-SkipCorepack` | 同期 | corepack の再適用をしません |
+| `-SyncNpmVersion` | 同期 | 同期元の npm のバージョンへ同期先の npm を合わせます（既定は無効） |
 
 ### nvmsync install
 
@@ -169,26 +160,89 @@ Get-NvmGlobalPackage -Version 18.19.0
 
 `Name`・`Version`・`IsLink`・`Path` を返します。`npm link` 由来のリンクは `IsLink` が `True` です。
 
-## 既定の除外対象
+### 既定の除外対象
 
 `npm` と `corepack` は同期しません（Node.js に同梱されるため）。`-Exclude` で追加できます。
 
-## nvm use を自動実行しない理由
+### nvm use を自動実行しない理由
 
 nvm-windows の `nvm use` はシンボリックリンクの作成に管理者権限を要し、UAC の確認を伴います。
 そのため `nvmsync` は `nvm use` を実行しません。同期先の npm はパスを指定して直接起動するので、
 切り替え前でも同期できます。切り替えは利用者が明示的に実行してください。
 
-## テストの実行
+## 更新とアンインストール
 
-Pester 3.4 を使います。実環境の nvm・npm・ネットワークは使いません。
+### 更新
 
-```powershell
-Invoke-Pester -Path tests -EnableExit
-```
-
-構文検査は次のとおりです。
+新しい版の zip を同じ手順でダウンロードして展開し、`-Force -Copy` を付けて `install.ps1` を再実行します。
+`-Copy` を付け忘れると、展開したフォルダーへのジャンクションに置き換わります。
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-powershell-syntax.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File <展開先>\scripts\install.ps1 -Copy -Force
 ```
+
+置き換えは、旧版を退避してから配置し、失敗したときは旧版へ戻します。戻せなかった場合は退避先のパスを警告します
+（配置に成功しても退避を削除できなければ、同じく警告して続行します）。`NvmPackageSync.psd1` が無いディレクトリや
+通常ファイルは `-Force` でも置き換えません（`Skipped`）。
+
+### アンインストール
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File <展開先>\scripts\uninstall.ps1
+```
+
+`-WhatIf` を付けると、何も変更せず予定だけを表示します。ジャンクションで配置した場合はリンクだけを削除し、
+リンク先のファイルは消えません。
+
+## 開発者向け
+
+`git clone` したリポジトリから使う場合の情報です。
+
+- `scripts\install.ps1` を `-Copy` なしで実行すると、リポジトリの `src\NvmPackageSync` へのジャンクションで配置します。
+  `git pull` による更新がそのまま反映されます。リポジトリを移動・削除するとリンクが切れます。
+- 自動読み込みにせず、必要なセッションだけで読み込むには、次を実行します。
+
+  ```powershell
+  Import-Module <リポジトリのパス>\src\NvmPackageSync\NvmPackageSync.psd1
+  ```
+
+  毎回読み込むには、`$PROFILE` へ同じ行を追記します（`$PROFILE` が無ければ先に
+  `New-Item -ItemType File -Path $PROFILE -Force` で作成します）。
+- nvm のルートは環境変数 `NVM_HOME` を優先し、無ければ `nvm root` の出力から解決します。
+- テストは Pester 3.4 を使い、実環境の nvm・npm・ネットワークは使いません。
+
+  ```powershell
+  Invoke-Pester -Path tests -EnableExit
+  ```
+
+- 構文検査は次のとおりです。
+
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-powershell-syntax.ps1
+  ```
+
+- `CLAUDE.md`・`rules/`・`.claude/`・`.github/`・`templates/`・`docs/guidelines/` などは、
+  リポジトリを開発するための規約・設定で、モジュールの利用には不要です。ライセンス（MIT）は、これらを含むリポジトリ全体に適用されます。
+
+## 動作確認の状況と既知の制約
+
+- 動作確認は nvm-windows 1.2.2 のみです。
+- 実機の nvm-windows 1.2.2 で、パッケージの同期、`-WhatIf`、失敗時の継続、npmrc のコピー、corepack の再適用、
+  `-SyncNpmVersion` を確認済みです。
+- `install.ps1`・`uninstall.ps1` は、PowerShell 7.7.1 と Windows PowerShell 5.1 で、自動読み込み、非上書き、
+  `-Force` による置き換え、`-WhatIf`、解除を確認済みです。
+- 単体テストは nvm と npm をモックしています。
+- 次は実機で未確認です。
+  - ジャンクション配置で、実際の `git pull` による更新が反映されること
+  - `-Force` による置き換えで、復元に失敗したとき・退避の削除に失敗したときの警告表示
+  - `MyDocuments` が OneDrive などでリダイレクトされた環境での配置先
+- 旧版が新版より新しい方向（逆方向）の同期は確認の対象外としています。
+
+## ライセンス
+
+MIT License です。全文は [LICENSE](LICENSE) を参照してください。
+
+## サポート・脆弱性の報告
+
+不具合や要望は GitHub の Issue へ書いてください。脆弱性は公開の Issue に書かず、
+[SECURITY.md](SECURITY.md) の手順（Private vulnerability reporting）で報告してください。
