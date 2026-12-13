@@ -27,24 +27,6 @@
   根拠: >-
     GitHub の設定変更と public 化は権限・外部への公開に関わり、エージェントの許可範囲（guardrails 12.2）の外にあるため、
     1件の人手検証へまとめた。
-- id: BL-025
-  区分: 品質ゲート
-  タスク内容: >-
-    src/NvmPackageSync/NvmPackageSync.psd1 の公開用メタデータを整える。現状は Author が 'NvmPackageSync contributors' で、
-    Copyright・CompanyName・PrivateData が無い。Author を 'filderschoice'、Copyright を '(c) 2026 filderschoice' にし、
-    PrivateData.PSData へ LicenseUri（リポジトリの LICENSE への URL）、ProjectUri（https://github.com/filderschoice/sync-nvmp）、
-    Tags（nvm、nvm-windows、npm、node、Windows など。空白を含めない）を追加する。ModuleVersion は 0.1.0 のまま変えない。
-    tests へ Test-ModuleManifest が成功し、Author・LicenseUri・ProjectUri が期待値であることを確かめるテストを追加する。
-    PowerShell Gallery への公開は対象外（外部サービスへの発信のため行わない）。
-  優先度: P2
-  状態: 未着手
-  担当: AIエージェント
-  完了条件: >-
-    psd1 に上記の項目があり、Test-ModuleManifest が成功する。構文検査と単体テストが全件成功する。FunctionsToExport など既存の公開範囲は変わらない
-  依存: []
-  根拠: >-
-    バージョンは公開によって機能が変わらないため 0.1.0 を維持した。URL は origin のリモートから取ったリポジトリ名を使い、
-    リポジトリ名を変える場合は本タスクの前に知らせてもらう前提とした。
 - id: BL-023
   区分: 品質ゲート
   タスク内容: >-

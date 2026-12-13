@@ -4,6 +4,7 @@
 
 ## 2026-12-14
 
+- psd1 へ公開用のメタデータ（Author・Copyright・Tags・LicenseUri・ProjectUri）を追加し、Test-ModuleManifest のテストを追加した（BL-025）。
 - SECURITY.md を追加し（脆弱性は Private vulnerability reporting で報告、対象は最新の main）、README へ「サポート・脆弱性の報告」の節を設けた（BL-026）。
 - LICENSE（MIT、Copyright (c) 2026 filderschoice）を追加し、README へライセンスの節を設けた（BL-024）。
 - リポジトリの public 化に向けた準備を調査し、BACKLOG へ BL-022〜BL-027 を起票した。コミットの author のメールの公開（BL-022）と、
