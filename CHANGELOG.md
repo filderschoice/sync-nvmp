@@ -4,6 +4,7 @@
 
 ## 2026-12-14
 
+- SECURITY.md を追加し（脆弱性は Private vulnerability reporting で報告、対象は最新の main）、README へ「サポート・脆弱性の報告」の節を設けた（BL-026）。
 - LICENSE（MIT、Copyright (c) 2026 filderschoice）を追加し、README へライセンスの節を設けた（BL-024）。
 - リポジトリの public 化に向けた準備を調査し、BACKLOG へ BL-022〜BL-027 を起票した。コミットの author のメールの公開（BL-022）と、
   エージェント規約・ガバナンス文書・CODEOWNERS のプレースホルダの扱い（BL-023）は要確認、LICENSE（MIT）と README のライセンス節（BL-024）、

@@ -24,28 +24,9 @@
   依存:
     - BL-022
     - BL-023
-    - BL-026
   根拠: >-
     GitHub の設定変更と public 化は権限・外部への公開に関わり、エージェントの許可範囲（guardrails 12.2）の外にあるため、
     1件の人手検証へまとめた。
-- id: BL-026
-  区分: 品質ゲート
-  タスク内容: >-
-    公開向けに SECURITY.md をリポジトリ直下へ追加する（現在は存在しない）。脆弱性の報告は公開 Issue ではなく
-    GitHub の Private vulnerability reporting（Security タブの Report a vulnerability）を使うよう案内し、対象版（最新の main のみ）、
-    秘密情報を報告に含めないこと、本モジュールが外部通信をせずローカルの nvm・npm を起動するだけであることを書く。
-    README.md の末尾へ「サポート・脆弱性の報告」の節を設けて SECURITY.md へリンクする。
-    窓口にメールアドレスは書かない。CODE_OF_CONDUCT は本タスクの対象外とする。
-  優先度: P2
-  状態: 未着手
-  担当: AIエージェント
-  完了条件: >-
-    SECURITY.md が存在し、報告窓口が Private vulnerability reporting で、メールアドレスを含まない。README から SECURITY.md へリンクされ、
-    Markdown の静的解析（件数一致を含む）とリンク先の存在確認が合格する
-  依存: []
-  根拠: >-
-    個人運用の小規模モジュールで、メール窓口を公開すると BL-022 と同じ露出が生じるため、窓口は GitHub の非公開報告機能を既定とした。
-    CODE_OF_CONDUCT は外部からの共同開発を前提としないため既定では追加しない（要望があれば別途起票する）。
 - id: BL-025
   区分: 品質ゲート
   タスク内容: >-

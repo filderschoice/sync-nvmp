@@ -196,3 +196,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-powershell-syn
 ## ライセンス
 
 MIT License です。全文は [LICENSE](LICENSE) を参照してください。
+
+## サポート・脆弱性の報告
+
+不具合や要望は GitHub の Issue へ書いてください。脆弱性は公開の Issue に書かず、
+[SECURITY.md](SECURITY.md) の手順（Private vulnerability reporting）で報告してください。
