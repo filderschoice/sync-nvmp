@@ -991,6 +991,18 @@ Describe 'install.ps1' {
         { & $script -ModulesRoot $m -SourcePath (Join-Path $TestDrive 'nosuch') } | Should Throw
         Test-Path $m | Should Be $false
     }
+    It 'powershell.exe -File でも既定の SourcePath が解決されて配置できる（BL-021）' {
+        $m = Join-Path $TestDrive 'm9'
+        $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $script -ModulesRoot $m -Copy 2>&1
+        $LASTEXITCODE | Should Be 0
+        Test-Path (Join-Path $m 'NvmPackageSync\NvmPackageSync.psd1') | Should Be $true
+    }
+    It 'powershell.exe -File -WhatIf でも既定の SourcePath が解決され何も作られない（BL-021）' {
+        $m = Join-Path $TestDrive 'm10'
+        & powershell -NoProfile -ExecutionPolicy Bypass -File $script -ModulesRoot $m -WhatIf 2>&1 | Out-Null
+        $LASTEXITCODE | Should Be 0
+        Test-Path $m | Should Be $false
+    }
     It '配置したモジュールは Import-Module でき nvmsync が使える' {
         $m = Join-Path $TestDrive 'm8'
         & $script -ModulesRoot $m -Copy | Out-Null
