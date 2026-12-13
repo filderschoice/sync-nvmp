@@ -11,8 +11,9 @@
   タスク内容: >-
     リポジトリを public にする前後に、GitHub 上でユーザーが行う設定を確認する（エージェントは GitHub の設定を変更しない）。
     (1) BL-022・BL-023 の判断は済み（履歴はそのまま公開、規約類は個人運用に合わせて公開）。(2) About の説明文とトピック（例 powershell、nvm-windows、npm、nodejs）を設定する。
-    (3) Issues の有効化、Discussions・Wiki・Projects の要否を決める。(4) main のブランチ保護（PR 必須、force push と削除の禁止。
-    コードオーナーのレビュー必須は BL-023 の結論に合わせる）。(5) Secret scanning と push protection、Private vulnerability reporting を有効にする
+    (3) Issues の有効化、Discussions・Wiki・Projects の要否を決める。(4) main のブランチ保護（PR 必須、force push と削除の禁止。作成者本人の承認は GitHub に数えられないため、
+    コードオーナーのレビュー必須は有効にしないか管理者バイパスを使う。
+    CODEOWNERS は filderschoice のみ）。(5) Secret scanning と push protection、Private vulnerability reporting を有効にする
     （SECURITY.md の窓口は BL-026 で Private vulnerability reporting を前提に書く）。(6) Dependabot alerts は依存パッケージが無いため任意。
     (7) アカウントのメール設定（Keep my email addresses private と、公開メールを含む push の拒否）を BL-022 の結論に合わせる。
     (8) public 化の後、リポジトリのトップでライセンスが MIT と検出され、README・LICENSE・SECURITY.md が表示されることを確かめる。
