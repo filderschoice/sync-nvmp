@@ -192,3 +192,7 @@ Invoke-Pester -Path tests -EnableExit
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-powershell-syntax.ps1
 ```
+
+## ライセンス
+
+MIT License です。全文は [LICENSE](LICENSE) を参照してください。

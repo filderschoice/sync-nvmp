@@ -4,6 +4,7 @@
 
 ## 2026-12-14
 
+- LICENSE（MIT、Copyright (c) 2026 filderschoice）を追加し、README へライセンスの節を設けた（BL-024）。
 - リポジトリの public 化に向けた準備を調査し、BACKLOG へ BL-022〜BL-027 を起票した。コミットの author のメールの公開（BL-022）と、
   エージェント規約・ガバナンス文書・CODEOWNERS のプレースホルダの扱い（BL-023）は要確認、LICENSE（MIT）と README のライセンス節（BL-024）、
   psd1 の公開用メタデータ（BL-025）、SECURITY.md（BL-026）は実装タスク、GitHub 上の設定（BL-027）は人手検証とした。
