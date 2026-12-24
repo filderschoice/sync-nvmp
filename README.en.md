@@ -53,10 +53,31 @@ folder after installing.
 - If it is already installed, it is not overwritten and a warning is shown (see "Update and uninstall" below
   for updating).
 - With `-WhatIf`, nothing is changed and only the planned placement is shown.
+- If the module files (`psd1` and `psm1`) still carry the mark of files obtained from the internet, a warning with the
+  command to remove it is shown. Only when `-Unblock` is specified, the mark is removed from those files at the
+  destination (also when already installed and the result is `Skipped`). With the junction placement (without `-Copy`),
+  the files it points to (in the extracted folder) are rewritten. Other files and the execution policy are not changed.
+  `-Unblock` is available in 0.1.1 and later.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File <extracted folder>\scripts\install.ps1 -Copy -WhatIf
 ```
+
+### If loading fails with "is not digitally signed"
+
+If running `nvmsync` or `Sync-NvmPackage` fails because the `psm1` is not digitally signed and cannot be loaded, the
+mark of the downloaded files remains at the destination and the `RemoteSigned` execution policy is blocking it.
+Run the following to remove the mark, then open a new PowerShell.
+
+```powershell
+$docs = [Environment]::GetFolderPath('MyDocuments')
+Get-ChildItem -LiteralPath "$docs\WindowsPowerShell\Modules\NvmPackageSync", "$docs\PowerShell\Modules\NvmPackageSync" -File -ErrorAction SilentlyContinue |
+    Unblock-File
+```
+
+You can also remove it by running `install.ps1` in the extracted folder with `-Unblock` (this works even if the module
+is already installed). This module is not signed, so under the `AllSigned` execution policy it cannot be loaded even
+after removing the mark. If the execution policy is restricted by Group Policy, this procedure does not solve it either.
 
 ## Usage
 

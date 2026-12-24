@@ -6,6 +6,31 @@
 <!-- COPILOT_RECORDS:BEGIN -->
 
 ```yaml
+- date: 2026-12-24 22:39
+  summary: install.ps1 がブロックされたファイルを警告し -Unblock で解除するようにし、版を 0.1.1 へ（BL-030）
+  details:
+    変更内容: >-
+      ブロックを解除していない zip から -Copy すると Zone.Identifier が配置先に残り、実行ポリシー RemoteSigned で psm1 を
+      読み込めなかった。install.ps1 が配置後（-WhatIf では元）の psd1・psm1 の ZoneId 3 以上を検出して解除コマンドを警告し、
+      -Unblock 指定時だけ解除するようにした（導入済みの Skipped でも有効。ジャンクションはリンク先が書き換わる旨を表示）。
+      README.md・README.en.md へ -Unblock と対処を追記し、ModuleVersion を 0.1.1 にした。タグとリリースは作っていない
+    変更ファイル:
+      - scripts/install.ps1
+      - tests/NvmPackageSync.Tests.ps1
+      - src/NvmPackageSync/NvmPackageSync.psd1
+      - README.md
+      - README.en.md
+      - CHANGELOG.md
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート。加えて TestDrive 外の一時ディレクトリで pwsh の RemoteSigned による読み込みを確認
+    検証結果: >-
+      成功 - 構文検査エラー0、Pester 112件中112件成功、markdownlint・validate-records・scan-secrets 合格。一時ディレクトリでは
+      印ありで読み込み失敗、-Unblock・表示されたコマンド・README のコマンドの後は成功。実際のダウンロード zip と
+      実環境の Documents 配下では未確認
+    関連ID:
+      - BL-030
 - date: 2026-12-14 00:12
   summary: psd1 に公開用のメタデータを追加しマニフェストのテストを追加
   details:

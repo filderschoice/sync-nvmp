@@ -15,9 +15,9 @@ Describe 'モジュールの読み込み' {
 
 Describe 'モジュールマニフェスト' {
     $manifest = Join-Path $PSScriptRoot '..\src\NvmPackageSync\NvmPackageSync.psd1'
-    It 'Test-ModuleManifest が成功し版は 0.1.0 のまま' {
+    It 'Test-ModuleManifest が成功し版は 0.1.1' {
         $m = Test-ModuleManifest -Path $manifest -ErrorAction Stop
-        $m.Version.ToString() | Should Be '0.1.0'
+        $m.Version.ToString() | Should Be '0.1.1'
     }
     It 'Author・Copyright・LicenseUri・ProjectUri・Tags が公開用の値になっている' {
         $m = Test-ModuleManifest -Path $manifest -ErrorAction Stop
@@ -1030,6 +1030,101 @@ Describe 'install.ps1' {
         & $script -ModulesRoot $m -Copy | Out-Null
         $out = & powershell -NoProfile -Command "Import-Module '$m\NvmPackageSync\NvmPackageSync.psd1'; (Get-Command nvmsync).Name"
         $out | Should Be 'nvmsync'
+    }
+}
+
+Describe 'install.ps1 の Zone.Identifier の検出と解除' {
+    $script = (Resolve-Path (Join-Path $PSScriptRoot '..\scripts\install.ps1')).Path
+    $repoSrc = (Resolve-Path (Join-Path $PSScriptRoot '..\src\NvmPackageSync')).Path
+    # 印は TestDrive へ複製した元にだけ付ける（リポジトリのファイルは変更しない）
+    function New-Source($name, $zoneId) {
+        $src = Join-Path $TestDrive $name
+        New-Item -ItemType Directory -Path $src -Force | Out-Null
+        Copy-Item -Path (Join-Path $repoSrc '*') -Destination $src
+        if ($null -ne $zoneId) {
+            Get-ChildItem -LiteralPath $src -File | ForEach-Object {
+                Set-Content -LiteralPath $_.FullName -Stream Zone.Identifier -Value '[ZoneTransfer]', "ZoneId=$zoneId"
+            }
+        }
+        $src
+    }
+    function Test-Mark($dir) {
+        [bool](@('NvmPackageSync.psd1', 'NvmPackageSync.psm1' | Where-Object {
+            Get-Item -LiteralPath (Join-Path $dir $_) -Stream Zone.Identifier -ErrorAction SilentlyContinue
+        }).Count)
+    }
+
+    It '印があれば解除コマンドつきで警告し、印は残す（-Copy）' {
+        $src = New-Source 'z1src' 3
+        $m = Join-Path $TestDrive 'z1'
+        $r = @(& $script -ModulesRoot $m -SourcePath $src -Copy -WarningVariable w -WarningAction SilentlyContinue)
+        $r[0].Status | Should Be 'Installed'
+        $w.Count | Should Be 1
+        "$($w[0])" | Should Match 'Unblock-File -LiteralPath'
+        Test-Mark (Join-Path $m 'NvmPackageSync') | Should Be $true
+    }
+    It '-Unblock は配置先の印を消し、-Copy の元は変えない' {
+        $src = New-Source 'z2src' 3
+        $m = Join-Path $TestDrive 'z2'
+        & $script -ModulesRoot $m -SourcePath $src -Copy -Unblock -WarningVariable w -WarningAction SilentlyContinue | Out-Null
+        $w.Count | Should Be 0
+        Test-Mark (Join-Path $m 'NvmPackageSync') | Should Be $false
+        Test-Mark $src | Should Be $true
+    }
+    It '-WhatIf -Unblock では警告するが何も変更しない' {
+        $src = New-Source 'z3src' 3
+        $m = Join-Path $TestDrive 'z3'
+        & $script -ModulesRoot $m -SourcePath $src -Unblock -WhatIf -WarningVariable w -WarningAction SilentlyContinue | Out-Null
+        $w.Count | Should Be 1
+        Test-Mark $src | Should Be $true
+        Test-Path $m | Should Be $false
+    }
+    It '印が無ければ警告しない' {
+        $src = New-Source 'z4src' $null
+        & $script -ModulesRoot (Join-Path $TestDrive 'z4') -SourcePath $src -Copy -WarningVariable w -WarningAction SilentlyContinue | Out-Null
+        $w.Count | Should Be 0
+    }
+    It 'ZoneId が 2 以下なら警告しない' {
+        $src = New-Source 'z5src' 2
+        & $script -ModulesRoot (Join-Path $TestDrive 'z5') -SourcePath $src -Copy -WarningVariable w -WarningAction SilentlyContinue | Out-Null
+        $w.Count | Should Be 0
+    }
+    It 'ジャンクション配置でもリンク先を示して警告し、-Unblock で元の印を消す' {
+        $src = New-Source 'z6src' 4
+        $m = Join-Path $TestDrive 'z6'
+        & $script -ModulesRoot $m -SourcePath $src -WarningVariable w -WarningAction SilentlyContinue | Out-Null
+        "$($w[0])" | Should Match 'ジャンクション'
+        Test-Mark $src | Should Be $true
+        & $script -ModulesRoot $m -SourcePath $src -Unblock -WarningAction SilentlyContinue | Out-Null
+        Test-Mark $src | Should Be $false
+    }
+    It '導入済み（Skipped）の配置先に印があれば警告し、-Unblock で解除する' {
+        $src = New-Source 'z7src' 3
+        $m = Join-Path $TestDrive 'z7'
+        $d = Join-Path $m 'NvmPackageSync'
+        & $script -ModulesRoot $m -SourcePath $src -Copy -WarningAction SilentlyContinue | Out-Null
+        $r = @(& $script -ModulesRoot $m -SourcePath $src -Copy -WarningVariable w -WarningAction SilentlyContinue)
+        $r[0].Status | Should Be 'Skipped'
+        "$($w -join ' ')" | Should Match 'Unblock-File'
+        Test-Mark $d | Should Be $true
+        $r = @(& $script -ModulesRoot $m -SourcePath $src -Copy -Unblock -WarningAction SilentlyContinue)
+        $r[0].Status | Should Be 'Skipped'
+        Test-Mark $d | Should Be $false
+    }
+    It '-Force の置き換え後の配置先も調べる' {
+        $src = New-Source 'z8src' 3
+        $m = Join-Path $TestDrive 'z8'
+        & $script -ModulesRoot $m -Copy | Out-Null
+        $r = @(& $script -ModulesRoot $m -SourcePath $src -Copy -Force -Unblock)
+        $r[0].Status | Should Be 'Replaced'
+        Test-Mark (Join-Path $m 'NvmPackageSync') | Should Be $false
+    }
+    It 'powershell.exe -File -Unblock でも解除できる' {
+        $src = New-Source 'z9src' 3
+        $m = Join-Path $TestDrive 'z9'
+        & powershell -NoProfile -ExecutionPolicy Bypass -File $script -ModulesRoot $m -SourcePath $src -Copy -Unblock 2>&1 | Out-Null
+        $LASTEXITCODE | Should Be 0
+        Test-Mark (Join-Path $m 'NvmPackageSync') | Should Be $false
     }
 }
 

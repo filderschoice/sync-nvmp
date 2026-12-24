@@ -3,11 +3,15 @@
 # 既存のインストールは上書きせず警告する（-Force で置き換える）。-WhatIf で何も変更せず予定だけを表示する。
 # -ModulesRoot は配置先の Modules ディレクトリの差し替え用（テスト・特殊な環境向け。指定時は1か所だけに配置する）。
 # -SourcePath はモジュールのディレクトリの差し替え用（テスト用。既定はこのスクリプトの隣の src\NvmPackageSync）。
+# モジュールのファイル（psd1・psm1）にインターネットから入手した印（Zone.Identifier の ZoneId が 3 以上）があると、
+# 実行ポリシー RemoteSigned などで読み込めないため警告する。-Unblock を指定したときだけ、配置先のそれらのファイルの
+# 印を外す（ジャンクション配置ではリンク先＝展開元のファイルが書き換わる）。実行ポリシーや他のファイルは変更しない。
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [string]$ModulesRoot,
     [switch]$Copy,
     [switch]$Force,
+    [switch]$Unblock,
     [string]$SourcePath
 )
 
@@ -45,6 +49,17 @@ function Remove-Entry($path) {
         [System.IO.Directory]::Delete($path, $false)
     } else {
         Remove-Item -LiteralPath $path -Recurse -Force
+    }
+}
+
+# 指定したディレクトリのモジュールのファイルのうち、インターネットから入手した印が付いたもののパスを返す
+function Get-BlockedFile($directory) {
+    foreach ($name in "$moduleName.psd1", "$moduleName.psm1") {
+        $path = Join-Path $directory $name
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+        # 印（代替データストリーム）が無いファイルではエラーになるため無視する
+        $zone = @(Get-Content -LiteralPath $path -Stream Zone.Identifier -ErrorAction SilentlyContinue)
+        if ($zone -match '^\s*ZoneId\s*=\s*0*([3-9]|[1-9]\d+)\s*$') { $path }
     }
 }
 
@@ -109,6 +124,36 @@ foreach ($root in $roots) {
                 Write-Warning "$message （理由: $($_.Exception.Message)）"
             }
         }
+    }
+
+    # 配置しなかった場合（-WhatIf など）は、これから配置する元のファイルを調べるだけにする
+    $checkDir = if ($status -eq 'WhatIf') { $source } else { $dest }
+    # psd1 の無いディレクトリや通常ファイルは、このモジュールではないため調べない
+    $blocked = @()
+    if (Test-Path -LiteralPath (Join-Path $checkDir "$moduleName.psd1") -PathType Leaf) {
+        $blocked = @(Get-BlockedFile $checkDir)
+    }
+    if ($blocked.Count -gt 0) {
+        $note = 'インターネットから入手した印（Zone.Identifier）が付いたファイルがあり、実行ポリシーによっては読み込めません'
+        $item = Get-Item -LiteralPath $checkDir -Force
+        if (Test-IsLink $item) { $note += "（ジャンクションのため、解除するとリンク先 $($item.Target) のファイルが書き換わります）" }
+        $quoted = @($blocked | ForEach-Object {
+            "'" + [System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($_) + "'"
+        }) -join ', '
+        $command = "Unblock-File -LiteralPath $quoted"
+        if ($Unblock -and $status -ne 'WhatIf' -and $PSCmdlet.ShouldProcess(($blocked -join ', '), '印を解除（Unblock-File）')) {
+            try {
+                $blocked | ForEach-Object { Unblock-File -LiteralPath $_ }
+                $note = "印を解除しました: $($blocked -join ', ')"
+            } catch {
+                $note = "印を解除できませんでした（理由: $($_.Exception.Message)）。解除コマンド: $command"
+                Write-Warning "$dest : $note"
+            }
+        } else {
+            $note += "。-Unblock を付けて実行するか、次のコマンドで解除してください: $command"
+            Write-Warning "$dest : $note"
+        }
+        $message = if ($message) { "$message $note" } else { $note }
     }
     [pscustomobject]@{ Path = $dest; Mode = $mode; Status = $status; Message = $message }
 }
