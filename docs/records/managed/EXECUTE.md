@@ -6,6 +6,52 @@
 <!-- COPILOT_RECORDS:BEGIN -->
 
 ```yaml
+- date: 2026-12-24 22:42
+  summary: install.ps1 の解除結果の表示とテスト、README の手順を差分レビューに沿って修正（BL-030）
+  details:
+    変更内容: >-
+      -Unblock は Unblock-File を再確認なし（-Confirm:$false）で呼び、解除後に印を調べ直して結果どおりに表示するようにした。
+      成功時もジャンクションでリンク先を書き換えた旨を残して警告する。印の読み取りの例外は無視する。解除しない場合と
+      -WhatIf の警告文を分けた。テストを4件追加し1件を拡充。README.md・README.en.md は -Copy -Unblock の例を足し、
+      手動コマンドを psd1・psm1 だけに限定してジャンクションの注記を加えた
+    変更ファイル:
+      - scripts/install.ps1
+      - tests/NvmPackageSync.Tests.ps1
+      - README.md
+      - README.en.md
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+    検証コマンド: CLAUDE.md の品質ゲート定義の全ゲート
+    検証結果: >-
+      成功 - 構文検査エラー0、Pester 116件中116件成功、markdownlint・validate-records・scan-secrets 合格。
+      -Confirm の対話で No を選ぶ経路と、代替データストリーム非対応のファイルシステムは未確認
+    関連ID:
+      - BL-030
+- date: 2026-12-24 22:39
+  summary: install.ps1 がブロックされたファイルを警告し -Unblock で解除するようにし、版を 0.1.1 へ（BL-030）
+  details:
+    変更内容: >-
+      ブロックを解除していない zip から -Copy すると Zone.Identifier が配置先に残り、実行ポリシー RemoteSigned で psm1 を
+      読み込めなかった。install.ps1 が配置後（-WhatIf では元）の psd1・psm1 の ZoneId 3 以上を検出して解除コマンドを警告し、
+      -Unblock 指定時だけ解除するようにした（導入済みの Skipped でも有効。ジャンクションはリンク先が書き換わる旨を表示）。
+      README.md・README.en.md へ -Unblock と対処を追記し、ModuleVersion を 0.1.1 にした。タグとリリースは作っていない
+    変更ファイル:
+      - scripts/install.ps1
+      - tests/NvmPackageSync.Tests.ps1
+      - src/NvmPackageSync/NvmPackageSync.psd1
+      - README.md
+      - README.en.md
+      - CHANGELOG.md
+      - docs/records/managed/DESIGN.md
+      - docs/records/managed/EXECUTE.md
+    検証コマンド: >-
+      CLAUDE.md の品質ゲート定義の全ゲート。加えて TestDrive 外の一時ディレクトリで pwsh の RemoteSigned による読み込みを確認
+    検証結果: >-
+      成功 - 構文検査エラー0、Pester 112件中112件成功、markdownlint・validate-records・scan-secrets 合格。一時ディレクトリでは
+      印ありで読み込み失敗、-Unblock・表示されたコマンド・README のコマンドの後は成功。実際のダウンロード zip と
+      実環境の Documents 配下では未確認
+    関連ID:
+      - BL-030
 - date: 2026-12-14 00:12
   summary: psd1 に公開用のメタデータを追加しマニフェストのテストを追加
   details:

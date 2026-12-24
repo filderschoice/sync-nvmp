@@ -100,6 +100,13 @@
   （5.1 の `powershell -File` では param の既定値の評価時に `$PSScriptRoot` が空になるため。BL-021）。
   モジュールの元に `NvmPackageSync.psd1` が無ければエラー。配置先がモジュールの元と同一または包含関係ならエラー。結果は
   `Path`・`Mode`・`Status`（`Installed`・`Replaced`・`Skipped`・`WhatIf`）・`Message` を出力する。
+  入手元の印の扱い（BL-030）: ブロックを解除していない zip から `-Copy` すると `Zone.Identifier` が配置先に残り、実行ポリシー
+  RemoteSigned で `psm1` を読み込めない。各配置先の処理後に `NvmPackageSync.psd1`・`.psm1` だけを調べ（`-WhatIf` などで
+  配置しない場合は元、それ以外は導入済みの `Skipped` を含め配置先。psd1 の無いディレクトリは対象外）、ZoneId が 3 以上なら
+  `Unblock-File` の解除コマンド（単一引用符はエスケープ）を警告し `Message` にも入れる。利用者の知らないうちに印を外さないため、
+  解除は `-Unblock` 指定時だけ行い、`-WhatIf` では変更しない。ジャンクションではリンク先のファイルが書き換わる旨を示す。
+  解除は再確認せず実行して印を調べ直し、結果どおりに表示する（リンク先を書き換えた場合は成功でも警告する）。解除の失敗は警告にとどめる。実行ポリシーと他のファイルは変更しない。モジュールは未署名のため AllSigned は対象外。
+  一時ディレクトリと pwsh の RemoteSigned で再現と解消を確認した。実際のダウンロード zip での `-Unblock` は未確認。
   `scripts\uninstall.ps1`（SupportsShouldProcess、`-ModulesRoot`）は `WindowsPowerShell\Modules` と `PowerShell\Modules` の両方を
   常に走査して取り除く。ジャンクションはリンクだけを削除し、
   実ディレクトリは `NvmPackageSync.psd1` を含む場合だけ削除する（含まなければ `Skipped`）。無ければ `NotFound`、他のモジュールは触らない。
@@ -114,7 +121,7 @@
 
 - 1ファイルのモジュール（`NvmPackageSync.psm1`）。公開関数は `FunctionsToExport` と `Export-ModuleMember` の双方で絞る。
   マニフェスト（`NvmPackageSync.psd1`）は公開用のメタデータを持つ（Author `filderschoice`、Copyright `(c) 2026 filderschoice`、
-  `PrivateData.PSData` の Tags・LicenseUri・ProjectUri。`ModuleVersion` は 0.1.0）。ライセンスは MIT（リポジトリ直下の `LICENSE`）。
+  `PrivateData.PSData` の Tags・LicenseUri・ProjectUri。`ModuleVersion` は 0.1.1）。ライセンスは MIT（リポジトリ直下の `LICENSE`）。
   PowerShell Gallery への公開は行わない。`Test-ModuleManifest` の成功と上記の値は単体テストで検証する。
 - 一覧取得は `npm ls -g` ではなくディレクトリ走査（非アクティブなバージョンでも npm 無しで読める）。
 - 既定を最新版の再インストールにするのは Unix 版 nvm の `reinstall-packages` と同じ挙動で、メジャー更新時の非互換を避けるため。

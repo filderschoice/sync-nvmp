@@ -46,10 +46,41 @@ GitHub Releases で配布する zip から導入します。
   `Documents\PowerShell\Modules` が既にある環境では、`Documents\PowerShell\Modules\NvmPackageSync` にも配置します。
 - 既にインストールされている場合は上書きせず警告します（更新は次の「更新とアンインストール」を参照）。
 - `-WhatIf` を付けると、何も変更せず配置の予定だけを表示します。
+- モジュールのファイル（`psd1`・`psm1`）にインターネットから入手した印が残っていると、警告して解除コマンドを表示します。
+  `-Unblock` を指定したときだけ、配置先のそれらのファイルの印を外します（導入済みで `Skipped` の場合も外します）。
+  `-Copy` なしのジャンクション配置では、リンク先（展開したフォルダー）のファイルが書き換わります。他のファイルや実行ポリシーは
+  変更しません。`-Unblock` は 0.1.1 以降で使えます。
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File <展開先>\scripts\install.ps1 -Copy -WhatIf
 ```
+
+### 「デジタル署名されていません」で読み込めない場合
+
+`nvmsync` や `Sync-NvmPackage` の実行時に、`psm1` がデジタル署名されていないため読み込めないというエラーが出るのは、
+ダウンロードしたファイルの印が配置先に残っていて、実行ポリシー `RemoteSigned` が読み込みを止めているためです。
+次を実行して印を外し、新しい PowerShell を開いてください。
+
+```powershell
+$docs = [Environment]::GetFolderPath('MyDocuments')
+foreach ($dir in 'WindowsPowerShell', 'PowerShell') {
+    foreach ($file in 'NvmPackageSync.psd1', 'NvmPackageSync.psm1') {
+        $path = "$docs\$dir\Modules\NvmPackageSync\$file"
+        if (Test-Path -LiteralPath $path) { Unblock-File -LiteralPath $path }
+    }
+}
+```
+
+ジャンクションで配置している場合、このコマンドはリンク先（展開したフォルダーやリポジトリ）のファイルを書き換えます。
+
+展開したフォルダーの `install.ps1` を `-Unblock` 付きで実行しても外せます（導入済みの場合も有効です）。
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File <展開先>\scripts\install.ps1 -Copy -Unblock
+```
+
+このモジュールは署名していないため、実行ポリシーが `AllSigned` の環境では印を外しても読み込めません。
+グループポリシーで実行ポリシーが制限されている場合も、この手順では解決しません。
 
 ## 使い方
 
