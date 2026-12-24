@@ -57,8 +57,9 @@ function Get-BlockedFile($directory) {
     foreach ($name in "$moduleName.psd1", "$moduleName.psm1") {
         $path = Join-Path $directory $name
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
-        # 印（代替データストリーム）が無いファイルではエラーになるため無視する
-        $zone = @(Get-Content -LiteralPath $path -Stream Zone.Identifier -ErrorAction SilentlyContinue)
+        # 印（代替データストリーム）が無いファイルや、ストリーム非対応のファイルシステムではエラーになるため無視する
+        $zone = @()
+        try { $zone = @(Get-Content -LiteralPath $path -Stream Zone.Identifier -ErrorAction SilentlyContinue) } catch { $zone = @() }
         if ($zone -match '^\s*ZoneId\s*=\s*0*([3-9]|[1-9]\d+)\s*$') { $path }
     }
 }
@@ -134,25 +135,34 @@ foreach ($root in $roots) {
         $blocked = @(Get-BlockedFile $checkDir)
     }
     if ($blocked.Count -gt 0) {
-        $note = 'インターネットから入手した印（Zone.Identifier）が付いたファイルがあり、実行ポリシーによっては読み込めません'
+        $found = 'インターネットから入手した印（Zone.Identifier）が付いたファイルがあり、実行ポリシーによっては読み込めません'
+        if ($status -eq 'WhatIf') { $found = "配置元（展開元）$source に、$found" }
         $item = Get-Item -LiteralPath $checkDir -Force
-        if (Test-IsLink $item) { $note += "（ジャンクションのため、解除するとリンク先 $($item.Target) のファイルが書き換わります）" }
+        $linkTarget = if (Test-IsLink $item) { "$($item.Target)" } else { $null }
+        $linkNote = if ($linkTarget) { "（ジャンクションのため、解除するとリンク先 $linkTarget のファイルが書き換わります）" } else { '' }
         $quoted = @($blocked | ForEach-Object {
             "'" + [System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($_) + "'"
         }) -join ', '
         $command = "Unblock-File -LiteralPath $quoted"
-        if ($Unblock -and $status -ne 'WhatIf' -and $PSCmdlet.ShouldProcess(($blocked -join ', '), '印を解除（Unblock-File）')) {
+        $warn = $true
+        if ($Unblock -and $status -ne 'WhatIf' -and $PSCmdlet.ShouldProcess(($blocked -join ', '), "印を解除（Unblock-File）$linkNote")) {
             try {
-                $blocked | ForEach-Object { Unblock-File -LiteralPath $_ }
+                # ShouldProcess で確認済みのため、ここでは再確認しない
+                $blocked | ForEach-Object { Unblock-File -LiteralPath $_ -Confirm:$false }
+                $remaining = @(Get-BlockedFile $checkDir)
+                if ($remaining.Count -gt 0) { throw "印が残っています: $($remaining -join ', ')" }
                 $note = "印を解除しました: $($blocked -join ', ')"
+                if ($linkTarget) { $note += "（ジャンクションのため、リンク先 $linkTarget のファイルを書き換えました）" }
+                $warn = [bool]$linkTarget
             } catch {
-                $note = "印を解除できませんでした（理由: $($_.Exception.Message)）。解除コマンド: $command"
-                Write-Warning "$dest : $note"
+                $note = "印を解除できませんでした（理由: $($_.Exception.Message)）$linkNote。解除コマンド: $command"
             }
+        } elseif ($Unblock) {
+            $note = "$found$linkNote。今回は解除していません。解除コマンド: $command"
         } else {
-            $note += "。-Unblock を付けて実行するか、次のコマンドで解除してください: $command"
-            Write-Warning "$dest : $note"
+            $note = "$found$linkNote。-Unblock を付けて実行するか、次のコマンドで解除してください: $command"
         }
+        if ($warn) { Write-Warning "$dest : $note" }
         $message = if ($message) { "$message $note" } else { $note }
     }
     [pscustomobject]@{ Path = $dest; Mode = $mode; Status = $status; Message = $message }

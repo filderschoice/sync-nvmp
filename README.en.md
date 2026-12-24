@@ -71,13 +71,25 @@ Run the following to remove the mark, then open a new PowerShell.
 
 ```powershell
 $docs = [Environment]::GetFolderPath('MyDocuments')
-Get-ChildItem -LiteralPath "$docs\WindowsPowerShell\Modules\NvmPackageSync", "$docs\PowerShell\Modules\NvmPackageSync" -File -ErrorAction SilentlyContinue |
-    Unblock-File
+foreach ($dir in 'WindowsPowerShell', 'PowerShell') {
+    foreach ($file in 'NvmPackageSync.psd1', 'NvmPackageSync.psm1') {
+        $path = "$docs\$dir\Modules\NvmPackageSync\$file"
+        if (Test-Path -LiteralPath $path) { Unblock-File -LiteralPath $path }
+    }
+}
 ```
 
-You can also remove it by running `install.ps1` in the extracted folder with `-Unblock` (this works even if the module
-is already installed). This module is not signed, so under the `AllSigned` execution policy it cannot be loaded even
-after removing the mark. If the execution policy is restricted by Group Policy, this procedure does not solve it either.
+With a junction placement, this command rewrites the files it points to (the extracted folder or the repository).
+
+You can also remove the mark by running `install.ps1` in the extracted folder with `-Unblock` (this works even if the
+module is already installed).
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File <extracted folder>\scripts\install.ps1 -Copy -Unblock
+```
+
+This module is not signed, so under the `AllSigned` execution policy it cannot be loaded even after removing the mark.
+If the execution policy is restricted by Group Policy, this procedure does not solve it either.
 
 ## Usage
 

@@ -1095,8 +1095,9 @@ Describe 'install.ps1 の Zone.Identifier の検出と解除' {
         & $script -ModulesRoot $m -SourcePath $src -WarningVariable w -WarningAction SilentlyContinue | Out-Null
         "$($w[0])" | Should Match 'ジャンクション'
         Test-Mark $src | Should Be $true
-        & $script -ModulesRoot $m -SourcePath $src -Unblock -WarningAction SilentlyContinue | Out-Null
+        & $script -ModulesRoot $m -SourcePath $src -Unblock -WarningVariable w2 -WarningAction SilentlyContinue | Out-Null
         Test-Mark $src | Should Be $false
+        "$($w2 -join ' ')" | Should Match 'リンク先 .*z6src のファイルを書き換えました'
     }
     It '導入済み（Skipped）の配置先に印があれば警告し、-Unblock で解除する' {
         $src = New-Source 'z7src' 3
@@ -1109,6 +1110,53 @@ Describe 'install.ps1 の Zone.Identifier の検出と解除' {
         Test-Mark $d | Should Be $true
         $r = @(& $script -ModulesRoot $m -SourcePath $src -Copy -Unblock -WarningAction SilentlyContinue)
         $r[0].Status | Should Be 'Skipped'
+        Test-Mark $d | Should Be $false
+    }
+    It 'psd1・psm1 以外のファイルの印は残す' {
+        $src = New-Source 'z10src' 3
+        $extra = Join-Path $src 'extra.txt'
+        Set-Content -LiteralPath $extra -Value 'x'
+        Set-Content -LiteralPath $extra -Stream Zone.Identifier -Value '[ZoneTransfer]', 'ZoneId=3'
+        $m = Join-Path $TestDrive 'z10'
+        & $script -ModulesRoot $m -SourcePath $src -Copy -Unblock | Out-Null
+        $d = Join-Path $m 'NvmPackageSync'
+        Test-Mark $d | Should Be $false
+        @(Get-Item -LiteralPath (Join-Path $d 'extra.txt') -Stream Zone.Identifier -ErrorAction SilentlyContinue).Count | Should Be 1
+    }
+    It 'psd1 の無い配置先は対象外で、警告も解除もしない' {
+        $src = New-Source 'z11src' $null
+        $m = Join-Path $TestDrive 'z11'
+        $d = Join-Path $m 'NvmPackageSync'
+        New-Item -ItemType Directory -Path $d -Force | Out-Null
+        $psm1 = Join-Path $d 'NvmPackageSync.psm1'
+        Set-Content -LiteralPath $psm1 -Value 'x'
+        Set-Content -LiteralPath $psm1 -Stream Zone.Identifier -Value '[ZoneTransfer]', 'ZoneId=3'
+        $r = @(& $script -ModulesRoot $m -SourcePath $src -Unblock -WarningAction SilentlyContinue)
+        $r[0].Message | Should Not Match 'Unblock-File'
+        @(Get-Item -LiteralPath $psm1 -Stream Zone.Identifier -ErrorAction SilentlyContinue).Count | Should Be 1
+    }
+    It '導入済みや -Force への -WhatIf -Unblock では何も変わらない' {
+        $src = New-Source 'z12src' 3
+        $m = Join-Path $TestDrive 'z12'
+        $d = Join-Path $m 'NvmPackageSync'
+        & $script -ModulesRoot $m -SourcePath $src -Copy -WarningAction SilentlyContinue | Out-Null
+        foreach ($force in $false, $true) {
+            $r = @(& $script -ModulesRoot $m -SourcePath $src -Copy -Force:$force -Unblock -WhatIf -WarningVariable w -WarningAction SilentlyContinue)
+            "$($w -join ' ')" | Should Match '今回は解除していません'
+            "$($w -join ' ')" | Should Not Match '-Unblock を付けて'
+            Test-Mark $d | Should Be $true
+            Test-Mark $src | Should Be $true
+            @(Get-ChildItem -LiteralPath $m -Force).Count | Should Be 1
+        }
+        "$($w[0])" | Should Match '展開元'
+    }
+    It '単一引用符と角かっこを含むパスでも表示されたコマンドで解除できる' {
+        $src = New-Source 'z13src' 3
+        $m = Join-Path $TestDrive "z13 it's [x]"
+        $r = @(& $script -ModulesRoot $m -SourcePath $src -Copy -WarningAction SilentlyContinue)
+        $d = Join-Path $m 'NvmPackageSync'
+        Test-Mark $d | Should Be $true
+        Invoke-Expression ([regex]::Match($r[0].Message, 'Unblock-File -LiteralPath .+$').Value)
         Test-Mark $d | Should Be $false
     }
     It '-Force の置き換え後の配置先も調べる' {

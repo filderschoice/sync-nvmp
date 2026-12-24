@@ -63,11 +63,22 @@ powershell -NoProfile -ExecutionPolicy Bypass -File <展開先>\scripts\install.
 
 ```powershell
 $docs = [Environment]::GetFolderPath('MyDocuments')
-Get-ChildItem -LiteralPath "$docs\WindowsPowerShell\Modules\NvmPackageSync", "$docs\PowerShell\Modules\NvmPackageSync" -File -ErrorAction SilentlyContinue |
-    Unblock-File
+foreach ($dir in 'WindowsPowerShell', 'PowerShell') {
+    foreach ($file in 'NvmPackageSync.psd1', 'NvmPackageSync.psm1') {
+        $path = "$docs\$dir\Modules\NvmPackageSync\$file"
+        if (Test-Path -LiteralPath $path) { Unblock-File -LiteralPath $path }
+    }
+}
 ```
 
+ジャンクションで配置している場合、このコマンドはリンク先（展開したフォルダーやリポジトリ）のファイルを書き換えます。
+
 展開したフォルダーの `install.ps1` を `-Unblock` 付きで実行しても外せます（導入済みの場合も有効です）。
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File <展開先>\scripts\install.ps1 -Copy -Unblock
+```
+
 このモジュールは署名していないため、実行ポリシーが `AllSigned` の環境では印を外しても読み込めません。
 グループポリシーで実行ポリシーが制限されている場合も、この手順では解決しません。
 
